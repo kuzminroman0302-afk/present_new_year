@@ -2006,9 +2006,7 @@ class MiniMinecraft(arcade.Window):
             # луна-полумесяц
             arcade.draw_circle_filled(sx, sy, 26, (220, 228, 245))
             arcade.draw_circle_filled(sx + 10, sy + 6, 22,
-                                      (self.bg_color[0] + 8,
-                                       self.bg_color[1] + 12,
-                                       self.bg_color[2] + 34))
+                                      (20, 25, 50))
 
     def draw_clouds(self):
         snow = self.weather["level"]

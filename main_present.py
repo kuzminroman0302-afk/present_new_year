@@ -1,11 +1,9 @@
 import enum
-import math
-import random
 
 import arcade
 
-SCREEN_WIDTH = 1540
-SCREEN_HEIGHT = 900
+SCREEN_WIDTH = 1980
+SCREEN_HEIGHT = 1440
 SCREEN_TITLE = "С Новым годом, солнышко!"
 
 BG_TOP = arcade.color.DARK_SLATE_BLUE
@@ -1377,230 +1375,6 @@ class Particle:
                                   (*self.color, int(60 * k)))
 
 
-class SnowCatchView(arcade.View):
-    TARGET = 20
-
-    def __init__(self):
-        super().__init__()
-        self.t = 0.0
-        self.score = 0
-        self.flakes = []
-        self.particles = []
-        self.spawn_timer = 0.0
-        self.basket_x = SCREEN_WIDTH // 2
-        self.basket_w = 150
-        self.basket_h = 55
-        self.game_over = False
-        self.win = False
-        self.win_timer = 0.0
-        self.basket_glow = 0.0
-        self.flash = 0.0
-        self.trail = []
-        self.stars = []
-        self._init_stars()
-
-    def _init_stars(self):
-        for _ in range(60):
-            self.stars.append({
-                "x": random.uniform(0, SCREEN_WIDTH),
-                "y": random.uniform(0, SCREEN_HEIGHT),
-                "size": random.uniform(1, 3),
-                "phase": random.uniform(0, 2 * math.pi),
-                "speed": random.uniform(0.5, 2.0),
-            })
-
-    def on_show_view(self):
-        arcade.set_background_color((15, 20, 50))
-
-    def on_update(self, dt):
-        self.t += dt
-        for s in self.stars:
-            s["phase"] += s["speed"] * dt
-        if self.basket_glow > 0:
-            self.basket_glow = max(0.0, self.basket_glow - dt * 3)
-        if self.flash > 0:
-            self.flash = max(0.0, self.flash - dt * 4)
-
-        if self.game_over:
-            if self.win:
-                self.win_timer += dt
-            return
-
-        self.spawn_timer += dt
-        while self.spawn_timer >= 0.16:
-            self.spawn_timer -= 0.16
-            self.flakes.append(CatchFlake())
-
-        self.trail.append([self.basket_x, self.basket_h, 1.0])
-        for tr in self.trail:
-            tr[2] -= dt * 2.5
-        self.trail = [tr for tr in self.trail if tr[2] > 0]
-
-        alive = []
-        for f in self.flakes:
-            f.update(dt)
-            if (abs(f.x - self.basket_x) < self.basket_w / 2 and
-                    self.basket_h <= f.y <= self.basket_h + 45):
-                self.score += 1
-                self.basket_glow = 1.0
-                self.flash = 0.6
-                for _ in range(14):
-                    self.particles.append(Particle(f.x, f.y, f.color))
-                continue
-            if f.y > -30:
-                alive.append(f)
-        self.flakes = alive
-
-        for p in self.particles:
-            p.update(dt)
-        self.particles = [p for p in self.particles if p.life > 0]
-
-        if self.score >= self.TARGET:
-            self.game_over = True
-            self.win = True
-            self.win_timer = 0.0
-            for _ in range(80):
-                self.particles.append(
-                    Particle(SCREEN_WIDTH // 2 + random.uniform(-200, 200),
-                             SCREEN_HEIGHT // 2 + random.uniform(-150, 150))
-                )
-
-    def on_draw(self):
-        self.clear()
-        for i in range(30):
-            t = i / 30
-            r = int(15 + 50 * t)
-            g = int(20 + 40 * t)
-            b = int(50 + 80 * t)
-            arcade.draw_lbwh_rectangle_filled(0, i * SCREEN_HEIGHT / 30,
-                                              SCREEN_WIDTH, SCREEN_HEIGHT / 30 + 1,
-                                              (r, g, b))
-        for s in self.stars:
-            pulse = 0.5 + 0.5 * math.sin(s["phase"])
-            arcade.draw_circle_filled(s["x"], s["y"], s["size"] * pulse,
-                                      (255, 255, 255, int(180 * pulse)))
-        for i in range(5):
-            ang = self.t * 0.3 + i * math.pi * 2 / 5
-            px = SCREEN_WIDTH // 2 + math.cos(ang) * 400
-            py = SCREEN_HEIGHT // 2 + math.sin(ang) * 250
-            arcade.draw_circle_filled(px, py, 140, (100, 60, 180, 25))
-
-        for f in self.flakes:
-            f.draw()
-
-        for (tx, ty, life) in self.trail:
-            arcade.draw_circle_filled(tx, ty + self.basket_h / 2,
-                                      self.basket_w * 0.4 * life,
-                                      (150, 200, 255, int(60 * life)))
-
-        bx = self.basket_x
-        glow = self.basket_glow
-        if glow > 0:
-            arcade.draw_circle_filled(bx, self.basket_h / 2,
-                                      self.basket_w * 0.8,
-                                      (255, 220, 150, int(120 * glow)))
-        arcade.draw_lbwh_rectangle_filled(
-            bx - self.basket_w / 2, 0, self.basket_w, self.basket_h,
-            arcade.color.SADDLE_BROWN
-        )
-        arcade.draw_lbwh_rectangle_filled(
-            bx - self.basket_w / 2 - 8, self.basket_h - 8,
-            self.basket_w + 16, 14, arcade.color.PERU
-        )
-        arcade.draw_arc_outline(
-            bx, self.basket_h, self.basket_w * 0.8, self.basket_w * 0.8,
-            arcade.color.SADDLE_BROWN, 0, 180, 6
-        )
-        arcade.draw_lbwh_rectangle_filled(
-            bx - self.basket_w / 2 + 10, 8, 20, self.basket_h - 20,
-            (255, 255, 255, 40)
-        )
-
-        for p in self.particles:
-            p.draw()
-
-        if self.flash > 0:
-            arcade.draw_lbwh_rectangle_filled(
-                0, 0, SCREEN_WIDTH, SCREEN_HEIGHT,
-                (255, 255, 255, int(80 * self.flash))
-            )
-
-        arcade.draw_text(
-            f"Снежинки: {self.score} / {self.TARGET}",
-            20, SCREEN_HEIGHT - 40,
-            (255, 255, 255), 24, font_name="Arial", bold=True
-        )
-
-        bar_w = 300
-        bar_x = SCREEN_WIDTH - bar_w - 20
-        bar_y = SCREEN_HEIGHT - 45
-        arcade.draw_lbwh_rectangle_filled(bar_x, bar_y, bar_w, 16, (60, 40, 90))
-        fill = bar_w * min(1.0, self.score / self.TARGET)
-        if fill > 0:
-            color = (120, 230, 180) if self.score < self.TARGET else (255, 220, 100)
-            arcade.draw_lbwh_rectangle_filled(bar_x, bar_y, fill, 16, color)
-        arcade.draw_lbwh_rectangle_outline(bar_x, bar_y, bar_w, 16, (255, 200, 230), 2)
-
-        arcade.draw_lbwh_rectangle_filled(20, SCREEN_HEIGHT - 100, 130, 40, (60, 20, 80, 220))
-        arcade.draw_lbwh_rectangle_outline(20, SCREEN_HEIGHT - 100, 130, 40, (255, 180, 220), 2)
-        arcade.draw_text("← Назад", 85, SCREEN_HEIGHT - 80, (255, 220, 240), 16,
-                         anchor_x="center", anchor_y="center", font_name="Arial", bold=True)
-
-        if not self.game_over and self.score == 0:
-            pulse = 0.7 + 0.3 * math.sin(self.t * 3)
-            arcade.draw_text("Двигай мышью и лови снежинки!",
-                             SCREEN_WIDTH // 2, 40, (255, 255, 255, int(200 * pulse)),
-                             18, anchor_x="center", anchor_y="center", font_name="Arial")
-
-        if self.game_over and self.win:
-            alpha = min(190, int(self.win_timer * 400))
-            arcade.draw_lbwh_rectangle_filled(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, (0, 0, 0, alpha))
-            text_alpha = min(255, int(self.win_timer * 400))
-            pulse = 1.0 + 0.05 * math.sin(self.win_timer * 6)
-            arcade.draw_text("Ты победила! ✨", SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 + 100,
-                             (255, 230, 245, text_alpha), int(48 * pulse),
-                             anchor_x="center", anchor_y="center",
-                             font_name="Arial", bold=True)
-            arcade.draw_text(f"Ты собрала {self.score} снежинок!", SCREEN_WIDTH // 2,
-                             SCREEN_HEIGHT // 2 + 30, (255, 255, 255, text_alpha), 26,
-                             anchor_x="center", anchor_y="center")
-            arcade.draw_text("У тебя просто отличная реакция!", SCREEN_WIDTH // 2,
-                             SCREEN_HEIGHT // 2 - 25, (255, 210, 230, text_alpha), 30,
-                             anchor_x="center", anchor_y="center",
-                             font_name="Arial", bold=True)
-            arcade.draw_text("Ты — настоящая волшебница!", SCREEN_WIDTH // 2,
-                             SCREEN_HEIGHT // 2 - 75, (255, 240, 250, text_alpha), 24,
-                             anchor_x="center", anchor_y="center")
-            arcade.draw_text("Нажми R, чтобы сыграть снова, или ESC — назад",
-                             SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 - 140,
-                             (255, 200, 230, text_alpha), 16,
-                             anchor_x="center", anchor_y="center")
-
-    def on_mouse_motion(self, x, y, dx, dy):
-        self.basket_x = max(self.basket_w / 2,
-                            min(SCREEN_WIDTH - self.basket_w / 2, x))
-
-    def on_mouse_press(self, x, y, button, modifiers):
-        if button == arcade.MOUSE_BUTTON_LEFT:
-            if 20 <= x <= 150 and SCREEN_HEIGHT - 100 <= y <= SCREEN_HEIGHT - 60:
-                self.window.show_view(self.window.winter)
-
-    def on_key_press(self, key, modifiers):
-        if key == arcade.key.ESCAPE:
-            self.window.show_view(self.window.winter)
-        if key == arcade.key.R and self.game_over:
-            self.score = 0
-            self.flakes = []
-            self.particles = []
-            self.spawn_timer = 0.0
-            self.game_over = False
-            self.win = False
-            self.win_timer = 0.0
-            self.basket_glow = 0.0
-            self.flash = 0.0
-            self.trail = []
-
-
 # ===================== МИНИ-ИГРА 2: НАЙДИ ПАРЫ =====================
 
 class MemoryCard:
@@ -1920,369 +1694,359 @@ class MemoryView(arcade.View):
 
 
 # ===================== МИНИ-ИГРА 3: ЛОВКИЙ КЛИК =====================
+CANVAS_X1 = 40
+CANVAS_Y1 = 90
+CANVAS_X2 = SCREEN_WIDTH - 40
+CANVAS_Y2 = SCREEN_HEIGHT - 70
 
-class TargetParticle:
-    def __init__(self, x, y, color):
-        ang = random.uniform(0, 2 * math.pi)
-        sp = random.uniform(80, 260)
-        self.x = x
-        self.y = y
-        self.vx = math.cos(ang) * sp
-        self.vy = math.sin(ang) * sp
-        self.life = random.uniform(0.4, 0.9)
-        self.max_life = self.life
-        self.size = random.uniform(2, 6)
-        self.color = color
+CELL = 40
+COLS = (CANVAS_X2 - CANVAS_X1) // CELL
+ROWS = (CANVAS_Y2 - CANVAS_Y1) // CELL
+
+PHASE_SHOW = "show"
+PHASE_INPUT = "input"
+PHASE_CHECK = "check"
+PHASE_WIN = "win"
+PHASE_LOSE = "lose"
+
+
+def _make_levels():
+    def shape(points):
+        return [(c, r) for c, r in points]
+
+    return [
+        # 1 — сердечко
+        {
+            "name": "Сердечко",
+            "cells": shape([
+                (10, 12), (11, 13), (12, 12), (13, 13), (14, 12),
+                (9, 11), (11, 11), (13, 11), (15, 11),
+                (9, 10), (10, 10), (11, 10), (12, 10), (13, 10), (14, 10), (15, 10),
+                (10, 9), (11, 9), (12, 9), (13, 9), (14, 9),
+                (11, 8), (12, 8), (13, 8),
+                (12, 7),
+            ]),
+        },
+        # 2 — ёлочка
+        {
+            "name": "Ёлочка",
+            "cells": shape([
+                (12, 7),
+                (11, 8), (12, 8), (13, 8),
+                (10, 9), (11, 9), (12, 9), (13, 9), (14, 9),
+                (11, 10), (12, 10), (13, 10),
+                (9, 11), (10, 11), (11, 11), (12, 11), (13, 11), (14, 11), (15, 11),
+                (10, 12), (11, 12), (12, 12), (13, 12), (14, 12),
+                (12, 6), (12, 5),
+            ]),
+        },
+        # 3 — звёздочка
+        {
+            "name": "Звёздочка",
+            "cells": shape([
+                (12, 13),
+                (12, 12),
+                (9, 11), (10, 11), (12, 11), (14, 11), (15, 11),
+                (10, 10), (11, 10), (12, 10), (13, 10), (14, 10),
+                (11, 9), (12, 9), (13, 9),
+                (10, 8), (14, 8),
+                (9, 7), (15, 7),
+            ]),
+        },
+        # 4 — домик
+        {
+            "name": "Домик",
+            "cells": shape([
+                (12, 13),
+                (11, 12), (12, 12), (13, 12),
+                (10, 11), (11, 11), (12, 11), (13, 11), (14, 11),
+                (9, 10), (10, 10), (11, 10), (13, 10), (14, 10), (15, 10),
+                (9, 9), (10, 9), (11, 9), (13, 9), (14, 9), (15, 9),
+                (9, 8), (10, 8), (11, 8), (13, 8), (14, 8), (15, 8),
+                (9, 7), (10, 7), (11, 7), (13, 7), (14, 7), (15, 7),
+            ]),
+        },
+        # 5 — рыбка
+        {
+            "name": "Рыбка",
+            "cells": shape([
+                (9, 10), (10, 10), (11, 10), (12, 10), (13, 10), (14, 10),
+                (9, 9), (12, 9), (13, 9), (14, 9),
+                (9, 8), (10, 8), (11, 8), (12, 8), (13, 8), (14, 8),
+                (12, 11), (13, 11),
+                (12, 7), (13, 7),
+                (8, 11), (8, 7),
+            ]),
+        },
+    ]
+
+
+class Snowflake2:
+    def __init__(self):
+        self.x = random.uniform(0, SCREEN_WIDTH)
+        self.y = random.uniform(0, SCREEN_HEIGHT)
+        self.size = random.uniform(2, 4)
+        self.speed = random.uniform(30, 70)
+        self.drift = random.uniform(-10, 10)
+        self.phase = random.uniform(0, math.tau)
 
     def update(self, dt):
-        self.x += self.vx * dt
-        self.y += self.vy * dt
-        self.vy -= 220 * dt
-        self.life -= dt
+        self.y -= self.speed * dt
+        self.phase += dt * 2
+        self.x += (self.drift + math.sin(self.phase) * 8) * dt
+        if self.y < -10:
+            self.y = SCREEN_HEIGHT + 10
+            self.x = random.uniform(0, SCREEN_WIDTH)
 
     def draw(self):
-        if self.life <= 0:
-            return
-        k = self.life / self.max_life
-        arcade.draw_circle_filled(self.x, self.y, self.size * k,
-                                  (*self.color, int(255 * k)))
-        arcade.draw_circle_filled(self.x, self.y, self.size * k * 2.2,
-                                  (*self.color, int(70 * k)))
+        arcade.draw_circle_filled(self.x, self.y, self.size, (255, 255, 255, 180))
 
 
-class Target:
-    def __init__(self, x, y, radius, life):
-        self.x = x
-        self.y = y
-        self.radius = radius
-        self.life = life
-        self.max_life = life
-        self.scale = 0.0
-        self.dead = False
-        self.hit = False
-        self.hit_timer = 0.0
-        self.ring_phase = random.uniform(0, 2 * math.pi)
-        self.pop_scale = 1.0
-        self.color_shift = random.uniform(0, 2 * math.pi)
-
-    def update(self, dt):
-        if self.scale < 1.0:
-            self.scale = min(1.0, self.scale + dt * 8)
-
-        if self.hit:
-            self.hit_timer += dt
-            self.pop_scale = 1.0 + 0.5 * math.sin(self.hit_timer * 12) * max(0, 1 - self.hit_timer * 4)
-            if self.hit_timer >= 0.3:
-                self.dead = True
-        else:
-            self.life -= dt
-            if self.life <= 0:
-                self.dead = True
-
-        self.ring_phase += dt * 6
-        self.color_shift += dt * 3
-
-    def contains(self, x, y):
-        return math.hypot(x - self.x, y - self.y) <= self.radius * self.scale
-
-    def draw(self):
-        r = self.radius * self.scale * self.pop_scale
-        if r <= 1:
-            return
-
-        pulse1 = 0.5 + 0.5 * math.sin(self.ring_phase)
-        pulse2 = 0.5 + 0.5 * math.sin(self.ring_phase + math.pi)
-        arcade.draw_circle_outline(self.x, self.y, r + 12 + 8 * pulse1,
-                                   (255, 200, 230, int(140 * pulse1)), 3)
-        arcade.draw_circle_outline(self.x, self.y, r + 20 + 12 * pulse2,
-                                   (200, 220, 255, int(100 * pulse2)), 2)
-
-        if self.hit:
-            glow_color = (180, 255, 180)
-            arcade.draw_circle_filled(self.x, self.y, r * 2.2,
-                                      (180, 255, 180, 60))
-        else:
-            k = max(0.0, min(1.0, self.life / self.max_life))
-            r_col = int(255 * k + 150 * (1 - k))
-            g_col = int(120 * k + 200 * (1 - k))
-            b_col = int(180 * k + 255 * (1 - k))
-            glow_color = (r_col, g_col, b_col)
-            arcade.draw_circle_filled(self.x, self.y, r * 2.0,
-                                      (*glow_color, 50))
-
-        if self.hit:
-            color = (180, 255, 180)
-        else:
-            k = max(0.0, min(1.0, self.life / self.max_life))
-            color = (
-                int(255 * (1 - k) + 120 * k),
-                int(100 * (1 - k) + 255 * k),
-                int(180 * (1 - k) + 180 * k),
-            )
-        arcade.draw_circle_filled(self.x, self.y, r, color)
-        arcade.draw_circle_outline(self.x, self.y, r, arcade.color.WHITE, 4)
-
-        arcade.draw_circle_filled(self.x - r * 0.3, self.y + r * 0.3, r * 0.22,
-                                  (255, 255, 255, 200))
-
-        for i in range(4):
-            a = self.ring_phase + i * math.pi / 2
-            sx = self.x + math.cos(a) * (r + 25)
-            sy = self.y + math.sin(a) * (r + 25)
-            arcade.draw_circle_filled(sx, sy, 3, (255, 255, 200, 200))
-
-        if not self.hit:
-            k = max(0.0, min(1.0, self.life / self.max_life))
-            arcade.draw_arc_outline(
-                self.x, self.y, r * 2.4, r * 2.4,
-                (255, 255, 255, 180),
-                -90, -90 + 360 * k, 3
-            )
-
-
-class ReactionGameView(arcade.View):
-    TARGET_HITS = 10
-
+class DrawRepeatGame(arcade.View):
     def __init__(self):
         super().__init__()
-        self.t = 0.0
+        arcade.set_background_color((20, 30, 60))
+        self.levels = _make_levels()
+        self.level_idx = 0
+        self.lives = 3
         self.score = 0
-        self.misses = 0
-        self.target = None
-        self.spawn_timer = 0.0
-        self.spawn_interval = 0.6
-        self.game_over = False
-        self.win = False
-        self.win_timer = 0.0
-        self.shake = 0.0
-        self.float_texts = []
-        self.particles = []
-        self.flash = 0.0
-        self.stars = []
-        self._init_stars()
+        self.phase = PHASE_SHOW
+        self.phase_timer = 0.0
+        self.show_index = 0
+        self.show_timer = 0.0
+        self.user_cells = set()
+        self.message = ""
+        self.message_t = 0.0
+        self.result_percent = 0
+        self.t = 0.0
+        self.snowflakes = [Snowflake2() for _ in range(70)]
+        self.mouse_x = 0
+        self.mouse_y = 0
 
-    def _init_stars(self):
-        for _ in range(50):
-            self.stars.append({
-                "x": random.uniform(0, SCREEN_WIDTH),
-                "y": random.uniform(0, SCREEN_HEIGHT),
-                "size": random.uniform(1, 3),
-                "phase": random.uniform(0, 2 * math.pi),
-                "speed": random.uniform(0.5, 2.0),
-            })
+    def _level(self):
+        return self.levels[self.level_idx]
 
-    def on_show_view(self):
-        arcade.set_background_color((20, 15, 40))
+    def _cell_at(self, x, y):
+        if not (CANVAS_X1 <= x <= CANVAS_X2 and CANVAS_Y1 <= y <= CANVAS_Y2):
+            return None
+        c = int((x - CANVAS_X1) // CELL)
+        r = int((y - CANVAS_Y1) // CELL)
+        if 0 <= c < COLS and 0 <= r < ROWS:
+            return c, r
+        return None
 
-    def _spawn_target(self):
-        base_radius = max(22, 55 - self.score * 3)
-        life = max(0.7, 1.7 - self.score * 0.08)
-        x = random.uniform(150, SCREEN_WIDTH - 150)
-        y = random.uniform(150, SCREEN_HEIGHT - 160)
-        self.target = Target(x, y, base_radius, life)
-        self.spawn_timer = 0.0
+    def reset_level(self):
+        self.phase = PHASE_SHOW
+        self.phase_timer = 0.0
+        self.show_index = 0
+        self.show_timer = 0.0
+        self.user_cells = set()
+        self.result_percent = 0
+        self.message = f"Уровень {self.level_idx + 1}: {self._level()['name']} — смотри, какие клетки закрашивает бот"
+        self.message_t = 2.0
+
+    def reset_game(self):
+        self.level_idx = 0
+        self.lives = 3
+        self.score = 0
+        self.reset_level()
+
+    def _check_similarity(self):
+        target = set(self._level()["cells"])
+        if not target:
+            return 0
+        matched = target & self.user_cells
+        return int(len(matched) / len(target) * 100)
 
     def on_update(self, dt):
         self.t += dt
+        if self.message_t > 0:
+            self.message_t -= dt
+        for f in self.snowflakes:
+            f.update(dt)
 
-        for s in self.stars:
-            s["phase"] += s["speed"] * dt
+        if self.phase == PHASE_SHOW:
+            self.show_timer += dt
+            if self.show_index < len(self._level()["cells"]):
+                if self.show_timer >= 0.35:
+                    self.show_timer = 0.0
+                    self.show_index += 1
+            else:
+                self.phase_timer += dt
+                if self.phase_timer > 1.0:
+                    self.phase = PHASE_INPUT
+                    self.user_cells = set()
+                    self.message = "Твой ход — закрась те же клетки. Пробел — проверить"
+                    self.message_t = 2.5
 
-        if self.flash > 0:
-            self.flash = max(0.0, self.flash - dt * 4)
-
-        if self.game_over:
-            if self.win:
-                self.win_timer += dt
-            return
-
-        if self.shake > 0:
-            self.shake = max(0.0, self.shake - dt * 4)
-
-        if self.target is not None:
-            self.target.update(dt)
-            if self.target.dead:
-                if not self.target.hit:
-                    self.misses += 1
-                    self.shake = 1.0
-                    self.float_texts.append([0.0, "Промах!", (255, 120, 120)])
-                self.target = None
-                self.spawn_timer = 0.0
-
-        if self.target is None:
-            self.spawn_timer += dt
-            if self.spawn_timer >= self.spawn_interval:
-                self._spawn_target()
-
-        for ft in self.float_texts:
-            ft[0] += dt
-
-        for p in self.particles:
-            p.update(dt)
-        self.particles = [p for p in self.particles if p.life > 0]
-
-        if self.score >= self.TARGET_HITS and not self.game_over:
-            self.game_over = True
-            self.win = True
-            self.win_timer = 0.0
-            for _ in range(90):
-                self.particles.append(
-                    TargetParticle(
-                        SCREEN_WIDTH // 2 + random.uniform(-300, 300),
-                        SCREEN_HEIGHT // 2 + random.uniform(-200, 200),
-                        random.choice([
-                            (255, 200, 120), (255, 150, 200),
-                            (150, 220, 255), (200, 255, 180)
-                        ])
-                    )
-                )
+        elif self.phase == PHASE_CHECK:
+            self.phase_timer += dt
+            if self.phase_timer > 1.2:
+                if self.result_percent >= 80:
+                    self.score += 50 + self.level_idx * 20
+                    if self.level_idx + 1 >= len(self.levels):
+                        self.phase = PHASE_WIN
+                        self.message = "Победа! Ты прошёл все 5 уровней!"
+                    else:
+                        self.level_idx += 1
+                        self.reset_level()
+                else:
+                    self.lives -= 1
+                    if self.lives <= 0:
+                        self.phase = PHASE_LOSE
+                        self.message = "Игра окончена"
+                    else:
+                        self.phase = PHASE_SHOW
+                        self.phase_timer = 0.0
+                        self.show_index = 0
+                        self.show_timer = 0.0
+                        self.user_cells = set()
+                        self.result_percent = 0
+                        self.message = f"Схожесть {self.result_percent}% < 80%. Попробуй ещё!"
+                        self.message_t = 2.0
 
     def on_draw(self):
         self.clear()
 
-        for i in range(25):
-            t = i / 25
-            r = int(20 + 50 * t)
-            g = int(15 + 40 * t)
-            b = int(40 + 80 * t)
-            arcade.draw_lbwh_rectangle_filled(0, i * SCREEN_HEIGHT / 25,
-                                              SCREEN_WIDTH, SCREEN_HEIGHT / 25 + 1,
-                                              (r, g, b))
+        for i in range(30):
+            t = i / 30
+            r = int(15 + 25 * t)
+            g = int(25 + 40 * t)
+            b = int(55 + 80 * t)
+            arcade.draw_lbwh_rectangle_filled(
+                0, i * SCREEN_HEIGHT / 30,
+                SCREEN_WIDTH, SCREEN_HEIGHT / 30 + 1,
+                (r, g, b)
+            )
 
-        for s in self.stars:
-            pulse = 0.5 + 0.5 * math.sin(s["phase"])
-            arcade.draw_circle_filled(s["x"], s["y"], s["size"] * pulse,
-                                      (255, 255, 255, int(160 * pulse)))
+        for f in self.snowflakes:
+            f.draw()
 
-        for i in range(5):
-            ang = self.t * 0.3 + i * math.pi * 2 / 5
-            px = SCREEN_WIDTH // 2 + math.cos(ang) * 400
-            py = SCREEN_HEIGHT // 2 + math.sin(ang) * 250
-            arcade.draw_circle_filled(px, py, 130, (90, 50, 140, 30))
+        arcade.draw_lrbt_rectangle_filled(CANVAS_X1, CANVAS_X2, CANVAS_Y1, CANVAS_Y2,
+                                          (250, 248, 240))
+        arcade.draw_lrbt_rectangle_outline(CANVAS_X1, CANVAS_X2, CANVAS_Y1, CANVAS_Y2,
+                                           (255, 215, 150), 3)
 
-        shake_x = math.sin(self.t * 60) * 8 * self.shake if self.shake > 0 else 0
-        shake_y = math.cos(self.t * 50) * 4 * self.shake if self.shake > 0 else 0
+        for c in range(COLS + 1):
+            x = CANVAS_X1 + c * CELL
+            arcade.draw_line(x, CANVAS_Y1, x, CANVAS_Y2, (210, 210, 220), 1)
+        for r in range(ROWS + 1):
+            y = CANVAS_Y1 + r * CELL
+            arcade.draw_line(CANVAS_X1, y, CANVAS_X2, y, (210, 210, 220), 1)
+        for c in range(0, COLS + 1, 4):
+            x = CANVAS_X1 + c * CELL
+            arcade.draw_line(x, CANVAS_Y1, x, CANVAS_Y2, (170, 170, 190), 1)
+        for r in range(0, ROWS + 1, 4):
+            y = CANVAS_Y1 + r * CELL
+            arcade.draw_line(CANVAS_X1, y, CANVAS_X2, y, (170, 170, 190), 1)
 
-        if self.target is not None:
-            old_x, old_y = self.target.x, self.target.y
-            self.target.x += shake_x
-            self.target.y += shake_y
-            self.target.draw()
-            self.target.x, self.target.y = old_x, old_y
+        if self.phase in (PHASE_SHOW, PHASE_CHECK):
+            for i, (c, r) in enumerate(self._level()["cells"][:self.show_index]):
+                x = CANVAS_X1 + c * CELL
+                y = CANVAS_Y1 + r * CELL
+                arcade.draw_lrbt_rectangle_filled(x + 2, x + CELL - 2,
+                                                  y + 2, y + CELL - 2,
+                                                  (60, 60, 60))
+        if self.phase == PHASE_CHECK:
+            for (c, r) in self._level()["cells"]:
+                x = CANVAS_X1 + c * CELL
+                y = CANVAS_Y1 + r * CELL
+                arcade.draw_lrbt_rectangle_outline(x + 2, x + CELL - 2,
+                                                   y + 2, y + CELL - 2,
+                                                   (60, 60, 60), 2)
 
-        for p in self.particles:
-            p.draw()
+        for (c, r) in self.user_cells:
+            x = CANVAS_X1 + c * CELL
+            y = CANVAS_Y1 + r * CELL
+            arcade.draw_lrbt_rectangle_filled(x + 4, x + CELL - 4,
+                                              y + 4, y + CELL - 4,
+                                              (60, 120, 200, 220))
 
-        for ft in self.float_texts[:]:
-            age, text, color = ft
-            if age > 1.2:
-                self.float_texts.remove(ft)
-                continue
-            alpha = int(255 * (1 - age / 1.2))
-            y_offset = age * 60
-            scale = 1.0 + 0.3 * (1 - age / 1.2)
-            arcade.draw_text(text, SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 + 120 + y_offset,
-                             (*color, alpha), int(34 * scale),
-                             anchor_x="center", anchor_y="center",
-                             font_name="Arial", bold=True)
+        cell = self._cell_at(self.mouse_x, self.mouse_y)
+        if cell is not None:
+            c, r = cell
+            x = CANVAS_X1 + c * CELL
+            y = CANVAS_Y1 + r * CELL
+            arcade.draw_lrbt_rectangle_outline(x, x + CELL, y, y + CELL,
+                                               (255, 200, 80), 2)
 
-        if self.flash > 0:
-            arcade.draw_lbwh_rectangle_filled(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT,
-                                              (255, 255, 255, int(70 * self.flash)))
-
-        arcade.draw_text(f"Попаданий: {self.score} / {self.TARGET_HITS}",
-                         20, SCREEN_HEIGHT - 40, (255, 230, 245), 24,
+        arcade.draw_text(f"Уровень {self.level_idx + 1}/5 — {self._level()['name']}",
+                         SCREEN_WIDTH // 2, SCREEN_HEIGHT - 35,
+                         (255, 240, 200), 26, anchor_x="center",
                          font_name="Arial", bold=True)
-        arcade.draw_text(f"Промахов: {self.misses}", 20, SCREEN_HEIGHT - 78,
-                         (255, 180, 200), 18, font_name="Arial")
+        arcade.draw_text(f"Очки: {self.score}   Жизни: {self.lives}",
+                         SCREEN_WIDTH // 2, SCREEN_HEIGHT - 66,
+                         (255, 220, 160), 18, anchor_x="center",
+                         font_name="Arial")
 
-        bar_w = 300
-        bar_x = SCREEN_WIDTH - bar_w - 20
-        bar_y = SCREEN_HEIGHT - 45
-        arcade.draw_lbwh_rectangle_filled(bar_x, bar_y, bar_w, 16, (60, 40, 90))
-        fill = bar_w * min(1.0, self.score / self.TARGET_HITS)
-        if fill > 0:
-            color = (255, 200, 100) if self.score < self.TARGET_HITS else (150, 255, 180)
-            arcade.draw_lbwh_rectangle_filled(bar_x, bar_y, fill, 16, color)
-        arcade.draw_lbwh_rectangle_outline(bar_x, bar_y, bar_w, 16, (255, 200, 230), 2)
+        if self.result_percent > 0:
+            color = (120, 240, 140) if self.result_percent >= 80 else (255, 120, 120)
+            arcade.draw_text(f"Схожесть: {self.result_percent}%",
+                             SCREEN_WIDTH // 2, CANVAS_Y1 - 30,
+                             color, 24, anchor_x="center",
+                             font_name="Arial", bold=True)
 
-        arcade.draw_lbwh_rectangle_filled(20, SCREEN_HEIGHT - 130, 130, 40, (60, 20, 80, 220))
-        arcade.draw_lbwh_rectangle_outline(20, SCREEN_HEIGHT - 130, 130, 40, (255, 180, 220), 2)
-        arcade.draw_text("← Назад", 85, SCREEN_HEIGHT - 110, (255, 220, 240), 16,
-                         anchor_x="center", anchor_y="center", font_name="Arial", bold=True)
-
-        if not self.game_over and self.score == 0 and self.misses == 0:
-            pulse = 0.7 + 0.3 * math.sin(self.t * 3)
-            arcade.draw_text("Кликай по кружкам как можно быстрее!",
-                             SCREEN_WIDTH // 2, 40, (255, 255, 255, int(200 * pulse)),
-                             18, anchor_x="center", anchor_y="center", font_name="Arial")
-
-        if self.game_over and self.win:
-            alpha = min(190, int(self.win_timer * 400))
-            arcade.draw_lbwh_rectangle_filled(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, (0, 0, 0, alpha))
-            text_alpha = min(255, int(self.win_timer * 400))
-            pulse = 1.0 + 0.05 * math.sin(self.win_timer * 6)
-            arcade.draw_text("Ты победила!", SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 + 100,
-                             (255, 230, 245, text_alpha), int(48 * pulse),
+        if self.message_t > 0:
+            a = int(255 * min(1.0, self.message_t))
+            arcade.draw_text(self.message, SCREEN_WIDTH // 2, 50,
+                             (255, 240, 200, a), 18,
                              anchor_x="center", anchor_y="center",
                              font_name="Arial", bold=True)
-            arcade.draw_text(f"Попаданий: {self.score}, промахов: {self.misses}",
-                             SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 + 30,
-                             (255, 255, 255, text_alpha), 26,
-                             anchor_x="center", anchor_y="center")
-            arcade.draw_text("Ты очень ловкая!", SCREEN_WIDTH // 2,
-                             SCREEN_HEIGHT // 2 - 25, (255, 210, 230, text_alpha), 30,
-                             anchor_x="center", anchor_y="center",
+
+        arcade.draw_text("ЛКМ — закрасить клетку, Пробел — проверить, R — рестарт, ESC — выход",
+                         SCREEN_WIDTH // 2, 20, (255, 255, 255, 160), 12,
+                         anchor_x="center", anchor_y="center",
+                         font_name="Arial")
+
+        if self.phase == PHASE_WIN:
+            arcade.draw_lrbt_rectangle_filled(0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, (0, 0, 0, 160))
+            arcade.draw_text("ПОБЕДА!", SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 + 40,
+                             (255, 240, 200), 52, anchor_x="center", anchor_y="center",
                              font_name="Arial", bold=True)
-            arcade.draw_text("Ты успеваешь всё и даже больше", SCREEN_WIDTH // 2,
-                             SCREEN_HEIGHT // 2 - 75, (255, 240, 250, text_alpha), 24,
-                             anchor_x="center", anchor_y="center")
-            arcade.draw_text("Нажми R, чтобы сыграть снова, или ESC — назад",
-                             SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 - 140,
-                             (255, 200, 230, text_alpha), 16,
-                             anchor_x="center", anchor_y="center")
+            arcade.draw_text(f"Очки: {self.score}", SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 - 20,
+                             (255, 240, 250), 28, anchor_x="center", anchor_y="center")
+            arcade.draw_text("Нажми R для рестарта", SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 - 80,
+                             (255, 240, 250, 220), 18, anchor_x="center", anchor_y="center")
+
+        if self.phase == PHASE_LOSE:
+            arcade.draw_lrbt_rectangle_filled(0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, (0, 0, 0, 160))
+            arcade.draw_text("Игра окончена", SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 + 40,
+                             (255, 200, 200), 48, anchor_x="center", anchor_y="center",
+                             font_name="Arial", bold=True)
+            arcade.draw_text(f"Очки: {self.score}", SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 - 20,
+                             (255, 240, 250), 28, anchor_x="center", anchor_y="center")
+            arcade.draw_text("Нажми R для рестарта", SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 - 80,
+                             (255, 240, 250, 220), 18, anchor_x="center", anchor_y="center")
+
+    def on_mouse_motion(self, x, y, dx, dy):
+        self.mouse_x = x
+        self.mouse_y = y
 
     def on_mouse_press(self, x, y, button, modifiers):
-        if button != arcade.MOUSE_BUTTON_LEFT:
+        if button != arcade.MOUSE_BUTTON_LEFT or self.phase != PHASE_INPUT:
             return
-
-        if 20 <= x <= 150 and SCREEN_HEIGHT - 130 <= y <= SCREEN_HEIGHT - 90:
-            self.window.show_view(self.window.winter)
+        cell = self._cell_at(x, y)
+        if cell is None:
             return
-
-        if self.game_over:
-            return
-
-        if self.target is not None and not self.target.hit and self.target.contains(x, y):
-            self.target.hit = True
-            self.target.hit_timer = 0.0
-            self.score += 1
-            self.flash = 0.5
-            colors = [
-                (255, 200, 120), (255, 150, 200),
-                (150, 220, 255), (200, 255, 180)
-            ]
-            for _ in range(25):
-                self.particles.append(
-                    TargetParticle(x, y, random.choice(colors))
-                )
-            self.float_texts.append([0.0, "Отлично!", (180, 255, 180)])
+        if cell in self.user_cells:
+            self.user_cells.remove(cell)
+        else:
+            self.user_cells.add(cell)
 
     def on_key_press(self, key, modifiers):
         if key == arcade.key.ESCAPE:
-            self.window.show_view(self.window.winter)
-        if key == arcade.key.R and self.game_over and self.win:
-            self.score = 0
-            self.misses = 0
-            self.target = None
-            self.spawn_timer = 0.0
-            self.game_over = False
-            self.win = False
-            self.win_timer = 0.0
-            self.shake = 0.0
-            self.float_texts = []
-            self.particles = []
-            self.flash = 0.0
+            self.window.show_view(NewYearView())
+        elif key == arcade.key.R:
+            self.reset_game()
+        elif key == arcade.key.SPACE and self.phase == PHASE_INPUT:
+            self.result_percent = self._check_similarity()
+            self.phase = PHASE_CHECK
+            self.phase_timer = 0.0
+            if self.result_percent >= 80:
+                self.message = f"Отлично! {self.result_percent}% — уровень пройден"
+            else:
+                self.message = f"Схожесть {self.result_percent}% — недостаточно"
+            self.message_t = 2.0
 
 
 # ===================== МИНИ-ИГРА 4: НАРЯДИ СНЕГУРОЧКУ =====================
@@ -2881,6 +2645,7 @@ class DressUpView(arcade.View):
             self.maiden = SnowMaiden(SCREEN_WIDTH // 2 + 200, SCREEN_HEIGHT // 2 + 40, scale=1.05)
             self.selected = {k: -1 for k in self.selected}
 
+
 class CuteDog:
     """Маленькая собачка на основном экране."""
 
@@ -3072,6 +2837,7 @@ class DogView(arcade.View):
         if key == arcade.key.ESCAPE:
             self.window.show_view(self.window.winter)
 
+
 class Lantern:
     def __init__(self, x, y, color, phase):
         self.x = x
@@ -3096,7 +2862,7 @@ class BackgroundStar:
     def __init__(self):
         self.x = random.uniform(0, SCREEN_WIDTH)
         self.y = random.uniform(SCREEN_HEIGHT // 2, SCREEN_HEIGHT)
-        self.size = random.uniform(2, 5)   # было 1–3
+        self.size = random.uniform(2, 5)  # было 1–3
         self.phase = random.uniform(0, 2 * math.pi)
         self.speed = random.uniform(0.5, 2.0)
         self.t = 0.0
@@ -3183,6 +2949,7 @@ class SmallTree:
             x, y + 175 * s, 8 * s,
             (255, 220, 100, int(150 + 100 * pulse))
         )
+
 
 class SnowMound:
     """Снежный сугроб."""
@@ -3278,6 +3045,7 @@ class Moon:
                                   self.radius * 0.1, (230, 225, 200, 200))
         arcade.draw_circle_filled(self.x, self.y + self.radius * 0.4,
                                   self.radius * 0.08, (230, 225, 200, 200))
+
 
 class FlyingDeer:
     """Летящий олень в упряжке Деда Мороза."""
@@ -3447,21 +3215,25 @@ class NewYearView(arcade.View):
         self.tree_base_x = SCREEN_WIDTH // 2
         self.tree_base_y = 180
         self.tree_height = 480
-        self.ded = DedMoroz(SCREEN_WIDTH // 2 - 380, 240, scale=0.9)
+        self.ded = DedMoroz(SCREEN_WIDTH // 2 - 380, 210, scale=0.9)
 
         self.gifts = [
             Gift(SCREEN_WIDTH // 2 - 240, 110, arcade.color.HOT_PINK,
-                 "Лови снежинки!", action="catch"),
+                 "", action="catch"),
             Gift(SCREEN_WIDTH // 2 + 240, 110, arcade.color.MEDIUM_TURQUOISE,
-                 "Найди пары!", action="memory"),
+                 "", action="memory"),
             Gift(SCREEN_WIDTH // 2 - 80, 60, arcade.color.ORANGE,
-                 "Ловкий клик!", action="reaction"),
+                 "", action="reaction"),
             Gift(SCREEN_WIDTH // 2 + 80, 60, arcade.color.MEDIUM_PURPLE,
-                 "Наряди Снегурочку!", action="dressup"),
+                 "", action="dressup"),
             Gift(SCREEN_WIDTH // 2 + 80 + 80, 90, arcade.color.PINK,
-                 "Пройди лабиринт!", action="lab"),
+                 "", action="lab"),
             Gift(SCREEN_WIDTH // 2 - 240 + 80, 90, arcade.color.GREEN,
-                 "Майнкрафт!", action="main")
+                 "", action="main"),
+            Gift(SCREEN_WIDTH // 2 - 240 + 80 + 80 + 80, 30, arcade.color.BABY_BLUE,
+                 "", action="paint"),
+            Gift(SCREEN_WIDTH // 2 - 240 + 80 + 80 + 80 + 300, 30, arcade.color.RED,
+                 "", action="cat")
         ]
 
         self.decor = []
@@ -3493,7 +3265,7 @@ class NewYearView(arcade.View):
         self.snowman = Snowman(SCREEN_WIDTH - 180, 110, scale=1.0)
         self.sleigh = SantaSleigh(-200, SCREEN_HEIGHT - 220, 1.0)
         self.fox = CuteFox(SCREEN_WIDTH // 2 + 360, 90, scale=1.3)
-        self.dog = CuteDog(SCREEN_WIDTH // 2 - 600, 100, scale=1.5)
+        self.dog = CuteDog(SCREEN_WIDTH // 2 - 600 + 30, 50, scale=1.5)
         self.moon = Moon(SCREEN_WIDTH - 220, SCREEN_HEIGHT - 190, 110)
 
         self.bg_stars = [BackgroundStar() for _ in range(90)]
@@ -3589,9 +3361,6 @@ class NewYearView(arcade.View):
         arcade.draw_text("Пусть этот год будет таким же светлым, как твоя улыбка",
                          SCREEN_WIDTH // 2, SCREEN_HEIGHT - 105, (255, 225, 240), 20,
                          anchor_x="center", anchor_y="center", font_name="Arial")
-        arcade.draw_text("Нажимай на все!",
-                         SCREEN_WIDTH // 2, 30, (255, 255, 255, 180), 16,
-                         anchor_x="center", anchor_y="center")
 
     def _draw_gradient_background(self):
         steps = 70
@@ -3682,7 +3451,6 @@ class NewYearView(arcade.View):
                 self.sleigh.sound_cooldown = 21
             return
 
-
         if self.snowman.contains(x, y):
             self.snowman.hit()
             self.window.show_view(SnowmanView())
@@ -3711,13 +3479,13 @@ class NewYearView(arcade.View):
                 if getattr(self.window, "present_sound", None) is not None:
                     arcade.play_sound(self.window.present_sound, volume=0.6)
                 if g.action == "catch":
-                    self.window.show_view(SnowCatchView())
+                    self.window.show_view(CandyGame())
                     return
                 elif g.action == "memory":
                     self.window.show_view(MemoryView())
                     return
                 elif g.action == "reaction":
-                    self.window.show_view(ReactionGameView())
+                    self.window.show_view(DrawRepeatGame())
                     return
                 elif g.action == "dressup":
                     self.window.show_view(DressUpView())
@@ -3730,10 +3498,451 @@ class NewYearView(arcade.View):
                 elif g.action == "main":
                     self.window.show_view(MiniMinecraft())
                     return
+                elif g.action == "paint":
+                    self.window.show_view(MoodPainter())
+                    return
+                elif g.action == "cat":
+                    self.window.show_view(CatGame())
+                    return
 
         sx, sy = self.star_pos
         if math.hypot(x - sx, y - sy) <= self.star_radius * 1.6:
             self.window.show_view(LoveHeartView())
+
+
+CANVAS_X1 = 180
+CANVAS_Y1 = 90
+CANVAS_X2 = SCREEN_WIDTH - 20
+CANVAS_Y2 = SCREEN_HEIGHT - 20
+
+PALETTE2 = [
+    (255, 120, 160), (255, 180, 120), (255, 230, 120),
+    (160, 230, 140), (120, 200, 255), (160, 140, 255),
+    (255, 100, 100), (255, 160, 220), (120, 255, 220),
+    (240, 240, 240), (40, 40, 60), (180, 120, 90),
+]
+
+BRUSHES = ["circle", "ring", "star", "stroke", "splash"]
+BRUSH_NAMES = ["Круг", "Кольцо", "Звезда", "Мазок", "Брызги"]
+
+MODE_STAMP = "stamp"
+MODE_DRAW = "draw"
+
+
+class Particle3:
+    def __init__(self, x, y, color):
+        ang = random.uniform(0, math.tau)
+        sp = random.uniform(40, 160)
+        self.x = x
+        self.y = y
+        self.vx = math.cos(ang) * sp
+        self.vy = math.sin(ang) * sp
+        self.life = random.uniform(0.5, 1.0)
+        self.max_life = self.life
+        self.size = random.uniform(2, 5)
+        self.color = color
+
+    def update(self, dt):
+        self.x += self.vx * dt
+        self.y += self.vy * dt
+        self.vy -= 60 * dt
+        self.life -= dt
+
+    def draw(self):
+        if self.life <= 0:
+            return
+        k = self.life / self.max_life
+        arcade.draw_circle_filled(self.x, self.y, self.size * k, (*self.color, int(255 * k)))
+
+
+class MoodPainter(arcade.View):
+    def __init__(self):
+        super().__init__()
+        self.strokes = []
+        self.particles = []
+        self.color_idx = 0
+        self.brush_idx = 0
+        self.brush_size = 24
+        self.symmetry = False
+        self.stroke_count = 0
+        self.message = ""
+        self.message_t = 0.0
+        self.t = 0.0
+        self.palette_rects = []
+        self.brush_rects = []
+        self.hover_color = None
+        self.hover_brush = None
+        self.mouse_x = 0
+        self.mouse_y = 0
+        self.mode = MODE_STAMP
+        self.drawing = False
+        self.current_line = None
+        self.mouse_down = False
+
+    def _draw_stroke(self, st, alpha=255):
+        kind = st["kind"]
+        col = st["color"]
+        if len(col) == 3:
+            col = (*col, alpha)
+
+        if kind == "line":
+            pts = st.get("points", [])
+            width = max(1, int(st.get("width", 4)))
+            if len(pts) >= 2:
+                for i in range(len(pts) - 1):
+                    arcade.draw_line(pts[i][0], pts[i][1],
+                                     pts[i + 1][0], pts[i + 1][1], col, width)
+            for (px, py) in pts:
+                arcade.draw_circle_filled(px, py, width / 2, col)
+            return
+
+        x, y, s = st["x"], st["y"], st["size"]
+        rot = st.get("rot", 0)
+
+        if kind == "circle":
+            arcade.draw_circle_filled(x, y, s, col)
+            arcade.draw_circle_filled(x - s * 0.3, y + s * 0.3, s * 0.3, (255, 255, 255, 120))
+        elif kind == "ring":
+            arcade.draw_circle_outline(x, y, s, col, max(2, int(s * 0.25)))
+        elif kind == "star":
+            pts = []
+            for i in range(10):
+                a = rot + i * math.pi / 5
+                r = s if i % 2 == 0 else s * 0.45
+                pts.append((x + math.cos(a) * r, y + math.sin(a) * r))
+            arcade.draw_polygon_filled(pts, col)
+        elif kind == "stroke":
+            length = s * 4
+            pts = []
+            for i in range(8):
+                t = i / 7
+                px = x + math.cos(rot) * length * t + math.sin(rot + t * 6) * s * 0.4
+                py = y + math.sin(rot) * length * t + math.cos(rot + t * 6) * s * 0.4
+                pts.append((px, py))
+            for i in range(len(pts) - 1):
+                arcade.draw_line(pts[i][0], pts[i][1],
+                                 pts[i + 1][0], pts[i + 1][1],
+                                 col, max(2, int(s * 0.6)))
+        elif kind == "splash":
+            for _ in range(8):
+                ang = random.uniform(0, math.tau)
+                r = random.uniform(0, s * 1.5)
+                arcade.draw_circle_filled(
+                    x + math.cos(ang) * r, y + math.sin(ang) * r,
+                    s * random.uniform(0.15, 0.4), col
+                )
+
+    def _add_stroke(self, x, y):
+        kind = BRUSHES[self.brush_idx]
+        color = PALETTE2[self.color_idx]
+        size = self.brush_size * random.uniform(0.85, 1.15)
+        rot = random.uniform(0, math.tau)
+        stroke = {"kind": kind, "x": x, "y": y, "size": size, "color": color, "rot": rot}
+        self.strokes.append(stroke)
+        self.stroke_count += 1
+
+        if self.symmetry:
+            cx = (CANVAS_X1 + CANVAS_X2) / 2
+            cy = (CANVAS_Y1 + CANVAS_Y2) / 2
+            mirrored = [
+                {"kind": kind, "x": cx + (cx - x), "y": y, "size": size, "color": color, "rot": -rot},
+                {"kind": kind, "x": x, "y": cy + (cy - y), "size": size, "color": color, "rot": -rot},
+                {"kind": kind, "x": cx + (cx - x), "y": cy + (cy - y), "size": size, "color": color, "rot": rot},
+            ]
+            for m in mirrored:
+                self.strokes.append(m)
+                self.stroke_count += 1
+
+        for _ in range(6):
+            self.particles.append(Particle3(x, y, color))
+
+    def _start_line(self, x, y):
+        color = PALETTE2[self.color_idx]
+        self.current_line = {
+            "kind": "line",
+            "points": [(x, y)],
+            "color": color,
+            "width": self.brush_size,
+        }
+        self.strokes.append(self.current_line)
+        self.drawing = True
+
+    def _continue_line(self, x, y):
+        if self.current_line is None:
+            return
+        last = self.current_line["points"][-1]
+        if math.hypot(x - last[0], y - last[1]) > 3:
+            self.current_line["points"].append((x, y))
+            for _ in range(2):
+                self.particles.append(Particle3(x, y, self.current_line["color"]))
+
+    def _end_line(self):
+        if self.current_line is not None:
+            self.stroke_count += 1
+            if self.symmetry:
+                cx = (CANVAS_X1 + CANVAS_X2) / 2
+                cy = (CANVAS_Y1 + CANVAS_Y2) / 2
+                pts = self.current_line["points"]
+                mirrored = [
+                    [(cx + (cx - px), py) for (px, py) in pts],
+                    [(px, cy + (cy - py)) for (px, py) in pts],
+                    [(cx + (cx - px), cy + (cy - py)) for (px, py) in pts],
+                ]
+                for m in mirrored:
+                    self.strokes.append({
+                        "kind": "line",
+                        "points": m,
+                        "color": self.current_line["color"],
+                        "width": self.current_line["width"],
+                    })
+                    self.stroke_count += 1
+        self.current_line = None
+        self.drawing = False
+
+    def _cancel_line(self):
+        if self.current_line is not None and self.current_line in self.strokes:
+            self.strokes.remove(self.current_line)
+        self.current_line = None
+        self.drawing = False
+
+    def on_draw(self):
+        self.clear()
+
+        for i in range(30):
+            t = i / 30
+            r = int(20 + 40 * t)
+            g = int(15 + 35 * t)
+            b = int(40 + 70 * t)
+            arcade.draw_lbwh_rectangle_filled(
+                0, i * SCREEN_HEIGHT / 30,
+                SCREEN_WIDTH, SCREEN_HEIGHT / 30 + 1,
+                (r, g, b)
+            )
+
+        arcade.draw_lrbt_rectangle_filled(CANVAS_X1, CANVAS_X2, CANVAS_Y1, CANVAS_Y2, (245, 240, 230))
+        arcade.draw_lrbt_rectangle_outline(CANVAS_X1, CANVAS_X2, CANVAS_Y1, CANVAS_Y2,
+                                           (255, 215, 150), 3)
+        arcade.draw_lrbt_rectangle_outline(CANVAS_X1 + 6, CANVAS_X2 - 6,
+                                           CANVAS_Y1 + 6, CANVAS_Y2 - 6,
+                                           (200, 170, 120), 1)
+
+        for st in self.strokes:
+            self._draw_stroke(st)
+
+        for p in self.particles:
+            p.draw()
+
+        if self._in_canvas(self.mouse_x, self.mouse_y):
+            col = PALETTE2[self.color_idx]
+            if self.mode == MODE_DRAW:
+                arcade.draw_circle_filled(self.mouse_x, self.mouse_y,
+                                          self.brush_size / 2, (*col, 200))
+            else:
+                arcade.draw_circle_outline(self.mouse_x, self.mouse_y, self.brush_size,
+                                           (*col, 200), 2)
+
+        arcade.draw_lrbt_rectangle_filled(0, CANVAS_X1 - 10, 0, SCREEN_HEIGHT, (40, 30, 50))
+        arcade.draw_lrbt_rectangle_outline(CANVAS_X1 - 10, CANVAS_X1 - 4, 0, SCREEN_HEIGHT,
+                                           (255, 200, 140), 2)
+        arcade.draw_text("Палитра", 12, SCREEN_HEIGHT - 30,
+                         (255, 220, 160), 16, font_name="Arial", bold=True)
+
+        self.palette_rects = []
+        for i, col in enumerate(PALETTE2):
+            col_x = 14 + (i % 2) * 74
+            row = i // 2
+            col_y = SCREEN_HEIGHT - 80 - row * 60
+            selected = (i == self.color_idx)
+            arcade.draw_circle_filled(col_x + 30, col_y + 30, 24, col)
+            arcade.draw_circle_outline(col_x + 30, col_y + 30, 26,
+                                       (255, 255, 255) if selected else (120, 100, 120),
+                                       4 if selected else 1)
+            self.palette_rects.append((col_x, col_x + 60, col_y, col_y + 60, i))
+
+        arcade.draw_text("Кисти", 12, 300, (255, 220, 160), 16, font_name="Arial", bold=True)
+        self.brush_rects = []
+        for i, name in enumerate(BRUSH_NAMES):
+            by = 260 - i * 44
+            selected = (i == self.brush_idx)
+            arcade.draw_lrbt_rectangle_filled(12, 160, by, by + 36,
+                                              (90, 70, 110) if not selected else (160, 120, 90))
+            arcade.draw_lrbt_rectangle_outline(12, 160, by, by + 36,
+                                               (255, 220, 160), 3 if selected else 1)
+            arcade.draw_text(f"{i + 1}. {name}", 20, by + 18,
+                             (255, 240, 220), 12,
+                             anchor_y="center", font_name="Arial",
+                             bold=selected)
+            self.brush_rects.append((12, 160, by, by + 36, i))
+
+        mode_name = "Штамп" if self.mode == MODE_STAMP else "Рисование"
+        arcade.draw_lrbt_rectangle_filled(12, 160, 60, 96, (90, 70, 110))
+        arcade.draw_lrbt_rectangle_outline(12, 160, 60, 96, (255, 220, 160), 2)
+        arcade.draw_text(f"M — режим: {mode_name}", 20, 78,
+                         (255, 240, 220), 12,
+                         anchor_y="center", font_name="Arial", bold=True)
+
+        arcade.draw_text(f"Размер: {self.brush_size}", 12, 40, (255, 220, 160), 14,
+                         font_name="Arial", bold=True)
+        slider_x1, slider_x2 = 12, 160
+        arcade.draw_lrbt_rectangle_filled(slider_x1, slider_x2, 22, 30, (60, 40, 80))
+        t = (self.brush_size - 6) / 44
+        arcade.draw_lrbt_rectangle_filled(slider_x1, slider_x1 + (slider_x2 - slider_x1) * t,
+                                          22, 30, (255, 200, 140))
+        arcade.draw_circle_filled(slider_x1 + (slider_x2 - slider_x1) * t, 26, 8,
+                                  (255, 240, 220))
+
+        arcade.draw_text("ЛКМ — рисовать/штамп, колесо — размер, 1-5 — кисть, M — режим, S — симметрия",
+                         CANVAS_X1 + 10, 40, (255, 255, 255, 200), 12,
+                         font_name="Arial")
+        arcade.draw_text(f"Мазков: {self.stroke_count}",
+                         CANVAS_X2 - 10, 40, (255, 255, 255, 200), 12,
+                         anchor_x="right", font_name="Arial")
+        arcade.draw_text("C — очистить, R — случайная",
+                         CANVAS_X1 + 10, 20, (255, 255, 255, 160), 11,
+                         font_name="Arial")
+
+        if self.message_t > 0:
+            a = int(255 * min(1.0, self.message_t))
+            arcade.draw_text(self.message, SCREEN_WIDTH // 2, 80,
+                             (255, 240, 200, a), 20,
+                             anchor_x="center", anchor_y="center",
+                             font_name="Arial", bold=True)
+
+    def _in_canvas(self, x, y):
+        return CANVAS_X1 <= x <= CANVAS_X2 and CANVAS_Y1 <= y <= CANVAS_Y2
+
+    def on_update(self, dt):
+        self.t += dt
+        if self.message_t > 0:
+            self.message_t -= dt
+        for p in self.particles:
+            p.update(dt)
+        self.particles = [p for p in self.particles if p.life > 0]
+
+    def on_mouse_motion(self, x, y, dx, dy):
+        self.mouse_x = x
+        self.mouse_y = y
+        self.hover_color = None
+        self.hover_brush = None
+        for (x1, x2, y1, y2, idx) in self.palette_rects:
+            if x1 <= x <= x2 and y1 <= y <= y2:
+                self.hover_color = idx
+                break
+        for (x1, x2, y1, y2, idx) in self.brush_rects:
+            if x1 <= x <= x2 and y1 <= y <= y2:
+                self.hover_brush = idx
+                break
+        if self.drawing and self.mouse_down and self.mode == MODE_DRAW and self._in_canvas(x, y):
+            self._continue_line(x, y)
+
+    def on_mouse_press(self, x, y, button, modifiers):
+        if button != arcade.MOUSE_BUTTON_LEFT:
+            return
+        self.mouse_down = True
+
+        for (x1, x2, y1, y2, idx) in self.palette_rects:
+            if x1 <= x <= x2 and y1 <= y <= y2:
+                self.color_idx = idx
+                self.message = "Цвет выбран"
+                self.message_t = 1.0
+                return
+        for (x1, x2, y1, y2, idx) in self.brush_rects:
+            if x1 <= x <= x2 and y1 <= y <= y2:
+                self.brush_idx = idx
+                self.message = f"Кисть: {BRUSH_NAMES[idx]}"
+                self.message_t = 1.0
+                return
+
+        if not self._in_canvas(x, y):
+            return
+
+        if self.mode == MODE_DRAW:
+            self._start_line(x, y)
+        else:
+            self._add_stroke(x, y)
+
+    def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
+        if not (buttons & arcade.MOUSE_BUTTON_LEFT):
+            return
+        if self.mode == MODE_DRAW:
+            if self.drawing and self.mouse_down and self._in_canvas(x, y):
+                self._continue_line(x, y)
+        else:
+            if self._in_canvas(x, y):
+                if not self.strokes:
+                    self._add_stroke(x, y)
+                else:
+                    last = self.strokes[-1]
+                    lx = last.get("x", 0)
+                    ly = last.get("y", 0)
+                    if abs(lx - x) > self.brush_size * 0.6 or abs(ly - y) > self.brush_size * 0.6:
+                        self._add_stroke(x, y)
+
+    def on_mouse_release(self, x, y, button, modifiers):
+        if button != arcade.MOUSE_BUTTON_LEFT:
+            return
+        self.mouse_down = False
+        if self.mode == MODE_DRAW:
+            self._end_line()
+        self.drawing = False
+
+    def on_mouse_scroll(self, x, y, scroll_x, scroll_y):
+        self.brush_size = max(6, min(50, self.brush_size + int(scroll_y) * 3))
+
+    def on_key_press(self, key, modifiers):
+        if key == arcade.key.ESCAPE:
+            self.window.show_view(NewYearView())
+        elif key in (arcade.key.KEY_1, arcade.key.NUM_1):
+            self.brush_idx = 0
+        elif key in (arcade.key.KEY_2, arcade.key.NUM_2):
+            self.brush_idx = 1
+        elif key in (arcade.key.KEY_3, arcade.key.NUM_3):
+            self.brush_idx = 2
+        elif key in (arcade.key.KEY_4, arcade.key.NUM_4):
+            self.brush_idx = 3
+        elif key in (arcade.key.KEY_5, arcade.key.NUM_5):
+            self.brush_idx = 4
+        elif key == arcade.key.M:
+            if self.drawing:
+                self._cancel_line()
+            self.mode = MODE_DRAW if self.mode == MODE_STAMP else MODE_STAMP
+            self.drawing = False
+            self.mouse_down = False
+            self.message = "Режим: " + ("Рисование" if self.mode == MODE_DRAW else "Штамп")
+            self.message_t = 1.2
+        elif key == arcade.key.S:
+            self.symmetry = not self.symmetry
+            self.message = f"Симметрия: {'вкл' if self.symmetry else 'выкл'}"
+            self.message_t = 1.2
+        elif key == arcade.key.C:
+            self.strokes = []
+            self.stroke_count = 0
+            self.current_line = None
+            self.drawing = False
+            self.message = "Холст очищен"
+            self.message_t = 1.2
+        elif key == arcade.key.R:
+            self._random_painting()
+        elif key == arcade.key.BRACKETLEFT:
+            self.brush_size = max(6, self.brush_size - 3)
+        elif key == arcade.key.BRACKETRIGHT:
+            self.brush_size = min(50, self.brush_size + 3)
+
+    def _random_painting(self):
+        self.strokes = []
+        self.stroke_count = 0
+        for _ in range(40):
+            x = random.uniform(CANVAS_X1 + 30, CANVAS_X2 - 30)
+            y = random.uniform(CANVAS_Y1 + 30, CANVAS_Y2 - 30)
+            kind = random.choice(BRUSHES)
+            color = random.choice(PALETTE2)
+            size = random.uniform(10, 34)
+            rot = random.uniform(0, math.tau)
+            self.strokes.append({"kind": kind, "x": x, "y": y, "size": size,
+                                 "color": color, "rot": rot})
+            self.stroke_count += 1
+        self.message = "Случайная картина!"
+        self.message_t = 1.5
 
 
 # ===================== СТАРТОВЫЙ ЭКРАН =====================
@@ -3933,12 +4142,11 @@ class StartParticle:
             )
 
 
-
 TILE_SCALING = 1.0
 SPEED = 4
 CAMERA_LERP = 0.12
-DEAD_ZONE_W = int(SCREEN_WIDTH * 0.35)
-DEAD_ZONE_H = int(SCREEN_HEIGHT * 0.45)
+DEAD_ZONE_W = int(SCREEN_WIDTH * 0.1)
+DEAD_ZONE_H = int(SCREEN_HEIGHT * 0.1)
 LIGHT_RADIUS = 200
 SNOWFLAKE_COUNT = 160
 ANIMATION_SPEED = 0.08
@@ -4044,7 +4252,7 @@ class Labirint(arcade.View):
         self.exit_list = arcade.SpriteList()
         self.collision_list = arcade.SpriteList()
         self.camera = None
-        self.screen_camera = None          # ← добавили
+        self.screen_camera = None  # ← добавили
         self.physics_engine = None
         self.score = 0
         self.win = False
@@ -4077,7 +4285,7 @@ class Labirint(arcade.View):
         self.player_list.append(self.player_sprite)
 
         self.camera = arcade.camera.Camera2D()
-        self.screen_camera = arcade.camera.Camera2D()   # ← добавили
+        self.screen_camera = arcade.camera.Camera2D()  # ← добавили
         self.screen_camera.position = (SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2)
 
         self.physics_engine = arcade.PhysicsEngineSimple(
@@ -4097,7 +4305,7 @@ class Labirint(arcade.View):
         self.boom_list.draw()
         self.player_list.draw()
 
-        self.screen_camera.use()   # ← было self.default_camera.use()
+        self.screen_camera.use()  # ← было self.default_camera.use()
 
         sx = self.player_sprite.center_x - self.camera.position[0] + SCREEN_WIDTH / 2
         sy = self.player_sprite.center_y - self.camera.position[1] + SCREEN_HEIGHT / 2
@@ -4118,7 +4326,7 @@ class Labirint(arcade.View):
 
         corner_radius = LIGHT_RADIUS * 0.7
         for cx, cy in (
-            (left, bottom), (right, bottom), (left, top), (right, top)
+                (left, bottom), (right, bottom), (left, top), (right, top)
         ):
             arcade.draw_circle_filled(cx, cy, corner_radius, arcade.color.BLACK)
 
@@ -4243,7 +4451,6 @@ class Labirint(arcade.View):
         if button == arcade.MOUSE_BUTTON_LEFT:
             if 10 <= x <= 150 and SCREEN_HEIGHT - 100 <= y <= SCREEN_HEIGHT - 60:
                 self.window.show_view(self.window.winter)
-
 
     def on_key_release(self, key, modifiers):
         self.keys_pressed.discard(key)
@@ -4432,9 +4639,6 @@ class MyWindow(arcade.Window):
 
         self.show_view(self.start)
 
-SCREEN_WIDTH = 1280
-SCREEN_HEIGHT = 720
-SCREEN_TITLE = "Укрась комнату — 5 комнат"
 
 SAVE_PATH = "rooms.json"
 ROOMS_COUNT = 5
@@ -4775,207 +4979,218 @@ class RoomGame(arcade.View):
     def draw_item(self, kind, cx, cy, scale=1.0):
         s = scale
         if kind == SOFA:
-            arcade.draw_lrbt_rectangle_filled(cx - 110*s, cx + 110*s, cy - 35*s, cy + 20*s, (200, 60, 60))
-            arcade.draw_lrbt_rectangle_filled(cx - 110*s, cx + 110*s, cy - 55*s, cy - 35*s, (160, 40, 40))
-            arcade.draw_lrbt_rectangle_filled(cx - 110*s, cx - 90*s, cy - 35*s, cy + 35*s, (160, 40, 40))
-            arcade.draw_lrbt_rectangle_filled(cx + 90*s, cx + 110*s, cy - 35*s, cy + 35*s, (160, 40, 40))
-            arcade.draw_lrbt_rectangle_filled(cx - 90*s, cx - 35*s, cy - 35*s, cy + 10*s, (230, 90, 90))
-            arcade.draw_lrbt_rectangle_filled(cx - 35*s, cx + 35*s, cy - 35*s, cy + 10*s, (230, 90, 90))
-            arcade.draw_lrbt_rectangle_filled(cx + 35*s, cx + 90*s, cy - 35*s, cy + 10*s, (230, 90, 90))
+            arcade.draw_lrbt_rectangle_filled(cx - 110 * s, cx + 110 * s, cy - 35 * s, cy + 20 * s, (200, 60, 60))
+            arcade.draw_lrbt_rectangle_filled(cx - 110 * s, cx + 110 * s, cy - 55 * s, cy - 35 * s, (160, 40, 40))
+            arcade.draw_lrbt_rectangle_filled(cx - 110 * s, cx - 90 * s, cy - 35 * s, cy + 35 * s, (160, 40, 40))
+            arcade.draw_lrbt_rectangle_filled(cx + 90 * s, cx + 110 * s, cy - 35 * s, cy + 35 * s, (160, 40, 40))
+            arcade.draw_lrbt_rectangle_filled(cx - 90 * s, cx - 35 * s, cy - 35 * s, cy + 10 * s, (230, 90, 90))
+            arcade.draw_lrbt_rectangle_filled(cx - 35 * s, cx + 35 * s, cy - 35 * s, cy + 10 * s, (230, 90, 90))
+            arcade.draw_lrbt_rectangle_filled(cx + 35 * s, cx + 90 * s, cy - 35 * s, cy + 10 * s, (230, 90, 90))
         elif kind == ARMCHAIR:
-            arcade.draw_lrbt_rectangle_filled(cx - 55*s, cx + 55*s, cy - 40*s, cy + 20*s, (60, 90, 160))
-            arcade.draw_lrbt_rectangle_filled(cx - 55*s, cx - 35*s, cy - 40*s, cy + 40*s, (40, 70, 140))
-            arcade.draw_lrbt_rectangle_filled(cx + 35*s, cx + 55*s, cy - 40*s, cy + 40*s, (40, 70, 140))
-            arcade.draw_lrbt_rectangle_filled(cx - 35*s, cx + 35*s, cy - 40*s, cy + 10*s, (80, 110, 180))
+            arcade.draw_lrbt_rectangle_filled(cx - 55 * s, cx + 55 * s, cy - 40 * s, cy + 20 * s, (60, 90, 160))
+            arcade.draw_lrbt_rectangle_filled(cx - 55 * s, cx - 35 * s, cy - 40 * s, cy + 40 * s, (40, 70, 140))
+            arcade.draw_lrbt_rectangle_filled(cx + 35 * s, cx + 55 * s, cy - 40 * s, cy + 40 * s, (40, 70, 140))
+            arcade.draw_lrbt_rectangle_filled(cx - 35 * s, cx + 35 * s, cy - 40 * s, cy + 10 * s, (80, 110, 180))
         elif kind == TABLE:
-            arcade.draw_lrbt_rectangle_filled(cx - 70*s, cx + 70*s, cy + 15*s, cy + 35*s, (140, 90, 50))
-            arcade.draw_lrbt_rectangle_filled(cx - 60*s, cx - 50*s, cy - 30*s, cy + 15*s, (110, 70, 40))
-            arcade.draw_lrbt_rectangle_filled(cx + 50*s, cx + 60*s, cy - 30*s, cy + 15*s, (110, 70, 40))
+            arcade.draw_lrbt_rectangle_filled(cx - 70 * s, cx + 70 * s, cy + 15 * s, cy + 35 * s, (140, 90, 50))
+            arcade.draw_lrbt_rectangle_filled(cx - 60 * s, cx - 50 * s, cy - 30 * s, cy + 15 * s, (110, 70, 40))
+            arcade.draw_lrbt_rectangle_filled(cx + 50 * s, cx + 60 * s, cy - 30 * s, cy + 15 * s, (110, 70, 40))
         elif kind == CHAIR:
-            arcade.draw_lrbt_rectangle_filled(cx - 30*s, cx + 30*s, cy + 20*s, cy + 55*s, (150, 100, 60))
-            arcade.draw_lrbt_rectangle_filled(cx - 30*s, cx + 30*s, cy - 10*s, cy + 25*s, (180, 120, 70))
-            arcade.draw_lrbt_rectangle_filled(cx - 25*s, cx - 20*s, cy - 55*s, cy - 5*s, (100, 60, 30))
-            arcade.draw_lrbt_rectangle_filled(cx + 20*s, cx + 25*s, cy - 55*s, cy - 5*s, (100, 60, 30))
+            arcade.draw_lrbt_rectangle_filled(cx - 30 * s, cx + 30 * s, cy + 20 * s, cy + 55 * s, (150, 100, 60))
+            arcade.draw_lrbt_rectangle_filled(cx - 30 * s, cx + 30 * s, cy - 10 * s, cy + 25 * s, (180, 120, 70))
+            arcade.draw_lrbt_rectangle_filled(cx - 25 * s, cx - 20 * s, cy - 55 * s, cy - 5 * s, (100, 60, 30))
+            arcade.draw_lrbt_rectangle_filled(cx + 20 * s, cx + 25 * s, cy - 55 * s, cy - 5 * s, (100, 60, 30))
         elif kind == BED:
-            arcade.draw_lrbt_rectangle_filled(cx - 120*s, cx + 120*s, cy - 30*s, cy + 30*s, (220, 220, 240))
-            arcade.draw_lrbt_rectangle_filled(cx - 120*s, cx + 120*s, cy - 50*s, cy - 30*s, (150, 100, 70))
-            arcade.draw_lrbt_rectangle_filled(cx - 120*s, cx - 100*s, cy - 30*s, cy + 55*s, (150, 100, 70))
-            arcade.draw_circle_filled(cx - 80*s, cy + 15*s, 22*s, (255, 255, 255))
-            arcade.draw_lrbt_rectangle_filled(cx - 30*s, cx + 120*s, cy - 25*s, cy + 25*s, (240, 130, 150))
+            arcade.draw_lrbt_rectangle_filled(cx - 120 * s, cx + 120 * s, cy - 30 * s, cy + 30 * s, (220, 220, 240))
+            arcade.draw_lrbt_rectangle_filled(cx - 120 * s, cx + 120 * s, cy - 50 * s, cy - 30 * s, (150, 100, 70))
+            arcade.draw_lrbt_rectangle_filled(cx - 120 * s, cx - 100 * s, cy - 30 * s, cy + 55 * s, (150, 100, 70))
+            arcade.draw_circle_filled(cx - 80 * s, cy + 15 * s, 22 * s, (255, 255, 255))
+            arcade.draw_lrbt_rectangle_filled(cx - 30 * s, cx + 120 * s, cy - 25 * s, cy + 25 * s, (240, 130, 150))
         elif kind == WARDROBE:
-            arcade.draw_lrbt_rectangle_filled(cx - 60*s, cx + 60*s, cy - 100*s, cy + 100*s, (150, 100, 60))
-            arcade.draw_lrbt_rectangle_outline(cx - 60*s, cx + 60*s, cy - 100*s, cy + 100*s, (100, 60, 30), 3)
-            arcade.draw_line(cx, cy - 100*s, cx, cy + 100*s, (100, 60, 30), 3)
-            arcade.draw_circle_filled(cx - 8*s, cy, 4*s, (255, 220, 100))
-            arcade.draw_circle_filled(cx + 8*s, cy, 4*s, (255, 220, 100))
+            arcade.draw_lrbt_rectangle_filled(cx - 60 * s, cx + 60 * s, cy - 100 * s, cy + 100 * s, (150, 100, 60))
+            arcade.draw_lrbt_rectangle_outline(cx - 60 * s, cx + 60 * s, cy - 100 * s, cy + 100 * s, (100, 60, 30), 3)
+            arcade.draw_line(cx, cy - 100 * s, cx, cy + 100 * s, (100, 60, 30), 3)
+            arcade.draw_circle_filled(cx - 8 * s, cy, 4 * s, (255, 220, 100))
+            arcade.draw_circle_filled(cx + 8 * s, cy, 4 * s, (255, 220, 100))
         elif kind == BOOKSHELF:
-            arcade.draw_lrbt_rectangle_filled(cx - 70*s, cx + 70*s, cy - 100*s, cy + 100*s, (140, 90, 50))
-            arcade.draw_lrbt_rectangle_outline(cx - 70*s, cx + 70*s, cy - 100*s, cy + 100*s, (90, 55, 30), 3)
+            arcade.draw_lrbt_rectangle_filled(cx - 70 * s, cx + 70 * s, cy - 100 * s, cy + 100 * s, (140, 90, 50))
+            arcade.draw_lrbt_rectangle_outline(cx - 70 * s, cx + 70 * s, cy - 100 * s, cy + 100 * s, (90, 55, 30), 3)
             for shelf_y in (-70, -20, 30, 80):
-                arcade.draw_lrbt_rectangle_filled(cx - 65*s, cx + 65*s, cy + shelf_y*s - 3*s, cy + shelf_y*s + 3*s, (90, 55, 30))
+                arcade.draw_lrbt_rectangle_filled(cx - 65 * s, cx + 65 * s, cy + shelf_y * s - 3 * s,
+                                                  cy + shelf_y * s + 3 * s, (90, 55, 30))
                 for i in range(8):
-                    bx = cx - 60*s + i * 15*s
+                    bx = cx - 60 * s + i * 15 * s
                     if random.random() < 0.85:
                         col = random.choice([(200, 60, 60), (60, 120, 200), (60, 160, 80),
                                              (200, 170, 60), (150, 80, 180), (240, 130, 60)])
-                        arcade.draw_lrbt_rectangle_filled(bx, bx + 10*s, cy + shelf_y*s + 3*s, cy + shelf_y*s + 22*s, col)
+                        arcade.draw_lrbt_rectangle_filled(bx, bx + 10 * s, cy + shelf_y * s + 3 * s,
+                                                          cy + shelf_y * s + 22 * s, col)
         elif kind == RUG:
-            arcade.draw_ellipse_filled(cx, cy, 240*s, 140*s, (200, 80, 100))
-            arcade.draw_ellipse_filled(cx, cy, 200*s, 110*s, (240, 130, 150))
-            arcade.draw_ellipse_filled(cx, cy, 160*s, 80*s, (200, 80, 100))
-            arcade.draw_ellipse_filled(cx, cy, 120*s, 55*s, (240, 130, 150))
-            arcade.draw_ellipse_filled(cx, cy, 80*s, 35*s, (200, 80, 100))
+            arcade.draw_ellipse_filled(cx, cy, 240 * s, 140 * s, (200, 80, 100))
+            arcade.draw_ellipse_filled(cx, cy, 200 * s, 110 * s, (240, 130, 150))
+            arcade.draw_ellipse_filled(cx, cy, 160 * s, 80 * s, (200, 80, 100))
+            arcade.draw_ellipse_filled(cx, cy, 120 * s, 55 * s, (240, 130, 150))
+            arcade.draw_ellipse_filled(cx, cy, 80 * s, 35 * s, (200, 80, 100))
         elif kind == PLANT:
-            arcade.draw_lrbt_rectangle_filled(cx - 25*s, cx + 25*s, cy - 60*s, cy - 20*s, (180, 90, 60))
-            arcade.draw_lrbt_rectangle_filled(cx - 30*s, cx + 30*s, cy - 20*s, cy - 10*s, (150, 70, 50))
+            arcade.draw_lrbt_rectangle_filled(cx - 25 * s, cx + 25 * s, cy - 60 * s, cy - 20 * s, (180, 90, 60))
+            arcade.draw_lrbt_rectangle_filled(cx - 30 * s, cx + 30 * s, cy - 20 * s, cy - 10 * s, (150, 70, 50))
             for ang in [-60, -30, 0, 30, 60]:
                 rad = math.radians(ang)
                 leaf_len = 70 * s
                 ex = cx + math.sin(rad) * leaf_len
-                ey = cy - 10*s + math.cos(rad) * leaf_len
-                arcade.draw_line(cx, cy - 10*s, ex, ey, (40, 130, 60), int(6*s))
-                arcade.draw_ellipse_filled(ex, ey, 22*s, 30*s, (60, 170, 90), ang)
+                ey = cy - 10 * s + math.cos(rad) * leaf_len
+                arcade.draw_line(cx, cy - 10 * s, ex, ey, (40, 130, 60), int(6 * s))
+                arcade.draw_ellipse_filled(ex, ey, 22 * s, 30 * s, (60, 170, 90), ang)
         elif kind == FLOWER:
-            arcade.draw_lrbt_rectangle_filled(cx - 15*s, cx + 15*s, cy - 40*s, cy, (180, 90, 60))
-            arcade.draw_line(cx, cy, cx, cy + 30*s, (40, 130, 60), int(4*s))
+            arcade.draw_lrbt_rectangle_filled(cx - 15 * s, cx + 15 * s, cy - 40 * s, cy, (180, 90, 60))
+            arcade.draw_line(cx, cy, cx, cy + 30 * s, (40, 130, 60), int(4 * s))
             for i in range(6):
                 a = i * math.tau / 6
-                arcade.draw_circle_filled(cx + math.cos(a) * 12*s, cy + 30*s + math.sin(a) * 12*s, 7*s, (255, 100, 150))
-            arcade.draw_circle_filled(cx, cy + 30*s, 6*s, (255, 220, 80))
+                arcade.draw_circle_filled(cx + math.cos(a) * 12 * s, cy + 30 * s + math.sin(a) * 12 * s, 7 * s,
+                                          (255, 100, 150))
+            arcade.draw_circle_filled(cx, cy + 30 * s, 6 * s, (255, 220, 80))
         elif kind == CACTUS:
-            arcade.draw_lrbt_rectangle_filled(cx - 20*s, cx + 20*s, cy - 50*s, cy - 30*s, (180, 90, 60))
-            arcade.draw_lrbt_rectangle_filled(cx - 12*s, cx + 12*s, cy - 30*s, cy + 50*s, (60, 150, 80))
-            arcade.draw_lrbt_rectangle_filled(cx - 30*s, cx - 12*s, cy - 5*s, cy + 20*s, (60, 150, 80))
-            arcade.draw_lrbt_rectangle_filled(cx + 12*s, cx + 30*s, cy - 15*s, cy + 10*s, (60, 150, 80))
-            arcade.draw_line(cx, cy + 50*s, cx, cy + 60*s, (255, 80, 120), 2)
+            arcade.draw_lrbt_rectangle_filled(cx - 20 * s, cx + 20 * s, cy - 50 * s, cy - 30 * s, (180, 90, 60))
+            arcade.draw_lrbt_rectangle_filled(cx - 12 * s, cx + 12 * s, cy - 30 * s, cy + 50 * s, (60, 150, 80))
+            arcade.draw_lrbt_rectangle_filled(cx - 30 * s, cx - 12 * s, cy - 5 * s, cy + 20 * s, (60, 150, 80))
+            arcade.draw_lrbt_rectangle_filled(cx + 12 * s, cx + 30 * s, cy - 15 * s, cy + 10 * s, (60, 150, 80))
+            arcade.draw_line(cx, cy + 50 * s, cx, cy + 60 * s, (255, 80, 120), 2)
         elif kind == PICTURE:
-            arcade.draw_lrbt_rectangle_filled(cx - 55*s, cx + 55*s, cy - 45*s, cy + 45*s, (200, 160, 80))
-            arcade.draw_lrbt_rectangle_filled(cx - 45*s, cx + 45*s, cy - 35*s, cy + 35*s, (150, 200, 230))
-            arcade.draw_circle_filled(cx + 20*s, cy + 18*s, 12*s, (255, 220, 100))
+            arcade.draw_lrbt_rectangle_filled(cx - 55 * s, cx + 55 * s, cy - 45 * s, cy + 45 * s, (200, 160, 80))
+            arcade.draw_lrbt_rectangle_filled(cx - 45 * s, cx + 45 * s, cy - 35 * s, cy + 35 * s, (150, 200, 230))
+            arcade.draw_circle_filled(cx + 20 * s, cy + 18 * s, 12 * s, (255, 220, 100))
             arcade.draw_polygon_filled([
-                (cx - 45*s, cy - 35*s), (cx - 15*s, cy),
-                (cx + 10*s, cy - 20*s), (cx + 45*s, cy - 35*s)
+                (cx - 45 * s, cy - 35 * s), (cx - 15 * s, cy),
+                (cx + 10 * s, cy - 20 * s), (cx + 45 * s, cy - 35 * s)
             ], (100, 170, 100))
         elif kind == MIRROR:
-            arcade.draw_lrbt_rectangle_filled(cx - 40*s, cx + 40*s, cy - 60*s, cy + 60*s, (180, 140, 80))
-            arcade.draw_lrbt_rectangle_filled(cx - 32*s, cx + 32*s, cy - 52*s, cy + 52*s, (200, 225, 245))
-            arcade.draw_lrbt_rectangle_filled(cx - 32*s, cx - 16*s, cy - 52*s, cy + 52*s, (230, 245, 255, 180))
-            arcade.draw_lrbt_rectangle_filled(cx - 20*s, cx + 30*s, cy + 30*s, cy + 52*s, (230, 245, 255, 180))
+            arcade.draw_lrbt_rectangle_filled(cx - 40 * s, cx + 40 * s, cy - 60 * s, cy + 60 * s, (180, 140, 80))
+            arcade.draw_lrbt_rectangle_filled(cx - 32 * s, cx + 32 * s, cy - 52 * s, cy + 52 * s, (200, 225, 245))
+            arcade.draw_lrbt_rectangle_filled(cx - 32 * s, cx - 16 * s, cy - 52 * s, cy + 52 * s, (230, 245, 255, 180))
+            arcade.draw_lrbt_rectangle_filled(cx - 20 * s, cx + 30 * s, cy + 30 * s, cy + 52 * s, (230, 245, 255, 180))
         elif kind == CURTAINS:
-            arcade.draw_lrbt_rectangle_filled(cx - 80*s, cx + 80*s, cy - 110*s, cy - 100*s, (120, 80, 40))
+            arcade.draw_lrbt_rectangle_filled(cx - 80 * s, cx + 80 * s, cy - 110 * s, cy - 100 * s, (120, 80, 40))
             for i in range(4):
-                x = cx - 80*s + i * 40*s
-                arcade.draw_lrbt_rectangle_filled(x, x + 30*s, cy - 100*s, cy + 110*s,
+                x = cx - 80 * s + i * 40 * s
+                arcade.draw_lrbt_rectangle_filled(x, x + 30 * s, cy - 100 * s, cy + 110 * s,
                                                   (180, 120, 70) if i % 2 == 0 else (200, 140, 90))
         elif kind == CHANDELIER:
-            arcade.draw_line(cx, cy + 60*s, cx, cy + 90*s, (90, 70, 60), int(3*s))
-            arcade.draw_ellipse_filled(cx, cy + 40*s, 120*s, 30*s, (200, 160, 60))
+            arcade.draw_line(cx, cy + 60 * s, cx, cy + 90 * s, (90, 70, 60), int(3 * s))
+            arcade.draw_ellipse_filled(cx, cy + 40 * s, 120 * s, 30 * s, (200, 160, 60))
             for i in range(5):
                 a = i * math.tau / 5
-                lx = cx + math.cos(a) * 45*s
-                ly = cy + 40*s + math.sin(a) * 15*s
-                arcade.draw_circle_filled(lx, ly, 8*s, (255, 220, 120))
-                arcade.draw_circle_filled(lx, ly, 20*s, (255, 220, 120, 50))
+                lx = cx + math.cos(a) * 45 * s
+                ly = cy + 40 * s + math.sin(a) * 15 * s
+                arcade.draw_circle_filled(lx, ly, 8 * s, (255, 220, 120))
+                arcade.draw_circle_filled(lx, ly, 20 * s, (255, 220, 120, 50))
         elif kind == CLOCK:
-            arcade.draw_circle_filled(cx, cy, 35*s, (240, 240, 220))
-            arcade.draw_circle_outline(cx, cy, 35*s, (80, 60, 40), 3)
+            arcade.draw_circle_filled(cx, cy, 35 * s, (240, 240, 220))
+            arcade.draw_circle_outline(cx, cy, 35 * s, (80, 60, 40), 3)
             hour = math.radians(360 * (self.t * 0.01 % 1))
             minute = math.radians(360 * (self.t * 0.1 % 1))
-            arcade.draw_line(cx, cy, cx + math.sin(hour) * 18*s, cy + math.cos(hour) * 18*s, (40, 30, 20), 3)
-            arcade.draw_line(cx, cy, cx + math.sin(minute) * 26*s, cy + math.cos(minute) * 26*s, (40, 30, 20), 2)
+            arcade.draw_line(cx, cy, cx + math.sin(hour) * 18 * s, cy + math.cos(hour) * 18 * s, (40, 30, 20), 3)
+            arcade.draw_line(cx, cy, cx + math.sin(minute) * 26 * s, cy + math.cos(minute) * 26 * s, (40, 30, 20), 2)
         elif kind == LAMP:
-            arcade.draw_lrbt_rectangle_filled(cx - 4*s, cx + 4*s, cy - 60*s, cy + 20*s, (90, 70, 60))
-            arcade.draw_lrbt_rectangle_filled(cx - 20*s, cx + 20*s, cy - 70*s, cy - 60*s, (60, 40, 30))
-            arcade.draw_triangle_filled(cx - 30*s, cy + 20*s, cx + 30*s, cy + 20*s, cx, cy + 60*s, (255, 230, 150))
-            arcade.draw_circle_filled(cx, cy + 30*s, 40*s, (255, 220, 120, 60))
+            arcade.draw_lrbt_rectangle_filled(cx - 4 * s, cx + 4 * s, cy - 60 * s, cy + 20 * s, (90, 70, 60))
+            arcade.draw_lrbt_rectangle_filled(cx - 20 * s, cx + 20 * s, cy - 70 * s, cy - 60 * s, (60, 40, 30))
+            arcade.draw_triangle_filled(cx - 30 * s, cy + 20 * s, cx + 30 * s, cy + 20 * s, cx, cy + 60 * s,
+                                        (255, 230, 150))
+            arcade.draw_circle_filled(cx, cy + 30 * s, 40 * s, (255, 220, 120, 60))
         elif kind == FLOOR_LAMP:
-            arcade.draw_lrbt_rectangle_filled(cx - 4*s, cx + 4*s, cy - 80*s, cy + 30*s, (90, 70, 60))
-            arcade.draw_lrbt_rectangle_filled(cx - 25*s, cx + 25*s, cy - 90*s, cy - 80*s, (60, 40, 30))
-            arcade.draw_triangle_filled(cx - 35*s, cy + 30*s, cx + 35*s, cy + 30*s, cx, cy + 85*s, (255, 230, 150))
-            arcade.draw_circle_filled(cx, cy + 55*s, 45*s, (255, 220, 120, 60))
+            arcade.draw_lrbt_rectangle_filled(cx - 4 * s, cx + 4 * s, cy - 80 * s, cy + 30 * s, (90, 70, 60))
+            arcade.draw_lrbt_rectangle_filled(cx - 25 * s, cx + 25 * s, cy - 90 * s, cy - 80 * s, (60, 40, 30))
+            arcade.draw_triangle_filled(cx - 35 * s, cy + 30 * s, cx + 35 * s, cy + 30 * s, cx, cy + 85 * s,
+                                        (255, 230, 150))
+            arcade.draw_circle_filled(cx, cy + 55 * s, 45 * s, (255, 220, 120, 60))
         elif kind == CAT:
-            arcade.draw_ellipse_filled(cx, cy, 100*s, 60*s, (240, 170, 110))
-            arcade.draw_ellipse_filled(cx - 40*s, cy + 25*s, 50*s, 46*s, (240, 170, 110))
-            arcade.draw_triangle_filled(cx - 60*s, cy + 45*s, cx - 45*s, cy + 45*s, cx - 52*s, cy + 70*s, (240, 170, 110))
-            arcade.draw_triangle_filled(cx - 35*s, cy + 45*s, cx - 20*s, cy + 45*s, cx - 27*s, cy + 70*s, (240, 170, 110))
-            arcade.draw_circle_filled(cx - 45*s, cy + 28*s, 4*s, (40, 30, 20))
-            arcade.draw_circle_filled(cx - 30*s, cy + 28*s, 4*s, (40, 30, 20))
-            arcade.draw_circle_filled(cx - 37*s, cy + 18*s, 3*s, (255, 150, 150))
+            arcade.draw_ellipse_filled(cx, cy, 100 * s, 60 * s, (240, 170, 110))
+            arcade.draw_ellipse_filled(cx - 40 * s, cy + 25 * s, 50 * s, 46 * s, (240, 170, 110))
+            arcade.draw_triangle_filled(cx - 60 * s, cy + 45 * s, cx - 45 * s, cy + 45 * s, cx - 52 * s, cy + 70 * s,
+                                        (240, 170, 110))
+            arcade.draw_triangle_filled(cx - 35 * s, cy + 45 * s, cx - 20 * s, cy + 45 * s, cx - 27 * s, cy + 70 * s,
+                                        (240, 170, 110))
+            arcade.draw_circle_filled(cx - 45 * s, cy + 28 * s, 4 * s, (40, 30, 20))
+            arcade.draw_circle_filled(cx - 30 * s, cy + 28 * s, 4 * s, (40, 30, 20))
+            arcade.draw_circle_filled(cx - 37 * s, cy + 18 * s, 3 * s, (255, 150, 150))
         elif kind == DOG:
-            arcade.draw_ellipse_filled(cx, cy, 110*s, 70*s, (160, 110, 70))
-            arcade.draw_ellipse_filled(cx - 40*s, cy + 30*s, 55*s, 50*s, (160, 110, 70))
-            arcade.draw_triangle_filled(cx - 62*s, cy + 55*s, cx - 42*s, cy + 55*s, cx - 52*s, cy + 80*s, (100, 70, 40))
-            arcade.draw_triangle_filled(cx - 38*s, cy + 55*s, cx - 18*s, cy + 55*s, cx - 28*s, cy + 80*s, (100, 70, 40))
-            arcade.draw_circle_filled(cx - 50*s, cy + 32*s, 4*s, (30, 20, 10))
-            arcade.draw_circle_filled(cx - 30*s, cy + 32*s, 4*s, (30, 20, 10))
-            arcade.draw_ellipse_filled(cx - 40*s, cy + 18*s, 20*s, 14*s, (220, 180, 150))
+            arcade.draw_ellipse_filled(cx, cy, 110 * s, 70 * s, (160, 110, 70))
+            arcade.draw_ellipse_filled(cx - 40 * s, cy + 30 * s, 55 * s, 50 * s, (160, 110, 70))
+            arcade.draw_triangle_filled(cx - 62 * s, cy + 55 * s, cx - 42 * s, cy + 55 * s, cx - 52 * s, cy + 80 * s,
+                                        (100, 70, 40))
+            arcade.draw_triangle_filled(cx - 38 * s, cy + 55 * s, cx - 18 * s, cy + 55 * s, cx - 28 * s, cy + 80 * s,
+                                        (100, 70, 40))
+            arcade.draw_circle_filled(cx - 50 * s, cy + 32 * s, 4 * s, (30, 20, 10))
+            arcade.draw_circle_filled(cx - 30 * s, cy + 32 * s, 4 * s, (30, 20, 10))
+            arcade.draw_ellipse_filled(cx - 40 * s, cy + 18 * s, 20 * s, 14 * s, (220, 180, 150))
         elif kind == TEDDY:
-            arcade.draw_circle_filled(cx, cy - 30*s, 35*s, (200, 150, 100))
-            arcade.draw_circle_filled(cx, cy + 20*s, 30*s, (200, 150, 100))
-            arcade.draw_circle_filled(cx - 30*s, cy + 35*s, 12*s, (200, 150, 100))
-            arcade.draw_circle_filled(cx + 30*s, cy + 35*s, 12*s, (200, 150, 100))
-            arcade.draw_circle_filled(cx - 10*s, cy + 25*s, 3*s, (40, 30, 20))
-            arcade.draw_circle_filled(cx + 10*s, cy + 25*s, 3*s, (40, 30, 20))
-            arcade.draw_circle_filled(cx, cy + 15*s, 5*s, (100, 60, 40))
-            arcade.draw_ellipse_filled(cx, cy - 30*s, 22*s, 16*s, (240, 220, 190))
+            arcade.draw_circle_filled(cx, cy - 30 * s, 35 * s, (200, 150, 100))
+            arcade.draw_circle_filled(cx, cy + 20 * s, 30 * s, (200, 150, 100))
+            arcade.draw_circle_filled(cx - 30 * s, cy + 35 * s, 12 * s, (200, 150, 100))
+            arcade.draw_circle_filled(cx + 30 * s, cy + 35 * s, 12 * s, (200, 150, 100))
+            arcade.draw_circle_filled(cx - 10 * s, cy + 25 * s, 3 * s, (40, 30, 20))
+            arcade.draw_circle_filled(cx + 10 * s, cy + 25 * s, 3 * s, (40, 30, 20))
+            arcade.draw_circle_filled(cx, cy + 15 * s, 5 * s, (100, 60, 40))
+            arcade.draw_ellipse_filled(cx, cy - 30 * s, 22 * s, 16 * s, (240, 220, 190))
         elif kind == TV:
-            arcade.draw_lrbt_rectangle_filled(cx - 80*s, cx + 80*s, cy - 40*s, cy + 40*s, (30, 30, 40))
-            arcade.draw_lrbt_rectangle_outline(cx - 80*s, cx + 80*s, cy - 40*s, cy + 40*s, (80, 80, 90), 3)
-            arcade.draw_lrbt_rectangle_filled(cx - 72*s, cx + 72*s, cy - 32*s, cy + 32*s, (60, 80, 120))
-            arcade.draw_lrbt_rectangle_filled(cx - 60*s, cx - 30*s, cy - 30*s, cy + 30*s, (120, 160, 220, 120))
-            arcade.draw_lrbt_rectangle_filled(cx - 40*s, cx + 40*s, cy - 60*s, cy - 55*s, (60, 60, 70))
-            arcade.draw_lrbt_rectangle_filled(cx - 15*s, cx + 15*s, cy - 70*s, cy - 60*s, (50, 50, 60))
+            arcade.draw_lrbt_rectangle_filled(cx - 80 * s, cx + 80 * s, cy - 40 * s, cy + 40 * s, (30, 30, 40))
+            arcade.draw_lrbt_rectangle_outline(cx - 80 * s, cx + 80 * s, cy - 40 * s, cy + 40 * s, (80, 80, 90), 3)
+            arcade.draw_lrbt_rectangle_filled(cx - 72 * s, cx + 72 * s, cy - 32 * s, cy + 32 * s, (60, 80, 120))
+            arcade.draw_lrbt_rectangle_filled(cx - 60 * s, cx - 30 * s, cy - 30 * s, cy + 30 * s, (120, 160, 220, 120))
+            arcade.draw_lrbt_rectangle_filled(cx - 40 * s, cx + 40 * s, cy - 60 * s, cy - 55 * s, (60, 60, 70))
+            arcade.draw_lrbt_rectangle_filled(cx - 15 * s, cx + 15 * s, cy - 70 * s, cy - 60 * s, (50, 50, 60))
         elif kind == COMPUTER:
-            arcade.draw_lrbt_rectangle_filled(cx - 60*s, cx + 60*s, cy - 20*s, cy + 40*s, (30, 30, 40))
-            arcade.draw_lrbt_rectangle_filled(cx - 52*s, cx + 52*s, cy - 14*s, cy + 34*s, (60, 140, 200))
-            arcade.draw_lrbt_rectangle_filled(cx - 40*s, cx + 40*s, cy - 35*s, cy - 20*s, (80, 80, 90))
-            arcade.draw_lrbt_rectangle_filled(cx - 10*s, cx + 10*s, cy - 60*s, cy - 35*s, (60, 60, 70))
-            arcade.draw_lrbt_rectangle_filled(cx - 30*s, cx + 30*s, cy - 65*s, cy - 60*s, (60, 60, 70))
+            arcade.draw_lrbt_rectangle_filled(cx - 60 * s, cx + 60 * s, cy - 20 * s, cy + 40 * s, (30, 30, 40))
+            arcade.draw_lrbt_rectangle_filled(cx - 52 * s, cx + 52 * s, cy - 14 * s, cy + 34 * s, (60, 140, 200))
+            arcade.draw_lrbt_rectangle_filled(cx - 40 * s, cx + 40 * s, cy - 35 * s, cy - 20 * s, (80, 80, 90))
+            arcade.draw_lrbt_rectangle_filled(cx - 10 * s, cx + 10 * s, cy - 60 * s, cy - 35 * s, (60, 60, 70))
+            arcade.draw_lrbt_rectangle_filled(cx - 30 * s, cx + 30 * s, cy - 65 * s, cy - 60 * s, (60, 60, 70))
         elif kind == BOOK_PILE:
             for i in range(5):
-                y = cy - 20*s + i * 9*s
+                y = cy - 20 * s + i * 9 * s
                 col = [(200, 60, 60), (60, 120, 200), (60, 160, 80), (200, 170, 60), (150, 80, 180)][i]
-                arcade.draw_lrbt_rectangle_filled(cx - 40*s + i * 3*s, cx + 40*s - i * 3*s,
-                                                  y, y + 7*s, col)
-                arcade.draw_lrbt_rectangle_outline(cx - 40*s + i * 3*s, cx + 40*s - i * 3*s,
-                                                   y, y + 7*s, (40, 30, 20), 1)
+                arcade.draw_lrbt_rectangle_filled(cx - 40 * s + i * 3 * s, cx + 40 * s - i * 3 * s,
+                                                  y, y + 7 * s, col)
+                arcade.draw_lrbt_rectangle_outline(cx - 40 * s + i * 3 * s, cx + 40 * s - i * 3 * s,
+                                                   y, y + 7 * s, (40, 30, 20), 1)
         elif kind == CUSHION:
-            arcade.draw_ellipse_filled(cx, cy, 70*s, 50*s, (240, 130, 150))
-            arcade.draw_ellipse_outline(cx, cy, 70*s, 50*s, (200, 90, 110), 3)
+            arcade.draw_ellipse_filled(cx, cy, 70 * s, 50 * s, (240, 130, 150))
+            arcade.draw_ellipse_outline(cx, cy, 70 * s, 50 * s, (200, 90, 110), 3)
         elif kind == FIREPLACE:
-            arcade.draw_lrbt_rectangle_filled(cx - 100*s, cx + 100*s, cy - 90*s, cy + 40*s, (120, 80, 60))
-            arcade.draw_lrbt_rectangle_outline(cx - 100*s, cx + 100*s, cy - 90*s, cy + 40*s, (80, 50, 30), 4)
-            arcade.draw_lrbt_rectangle_filled(cx - 80*s, cx + 80*s, cy - 90*s, cy + 20*s, (30, 20, 20))
+            arcade.draw_lrbt_rectangle_filled(cx - 100 * s, cx + 100 * s, cy - 90 * s, cy + 40 * s, (120, 80, 60))
+            arcade.draw_lrbt_rectangle_outline(cx - 100 * s, cx + 100 * s, cy - 90 * s, cy + 40 * s, (80, 50, 30), 4)
+            arcade.draw_lrbt_rectangle_filled(cx - 80 * s, cx + 80 * s, cy - 90 * s, cy + 20 * s, (30, 20, 20))
             fl = 0.8 + 0.2 * math.sin(self.t * 9 + cx)
             arcade.draw_polygon_filled([
-                (cx - 40*s, cy - 90*s), (cx - 20*s, cy - 30*s * fl),
-                (cx, cy - 10*s * fl), (cx + 20*s, cy - 30*s * fl),
-                (cx + 40*s, cy - 90*s),
+                (cx - 40 * s, cy - 90 * s), (cx - 20 * s, cy - 30 * s * fl),
+                (cx, cy - 10 * s * fl), (cx + 20 * s, cy - 30 * s * fl),
+                (cx + 40 * s, cy - 90 * s),
             ], (255, 140, 40))
             arcade.draw_polygon_filled([
-                (cx - 25*s, cy - 90*s), (cx, cy - 30*s * fl), (cx + 25*s, cy - 90*s),
+                (cx - 25 * s, cy - 90 * s), (cx, cy - 30 * s * fl), (cx + 25 * s, cy - 90 * s),
             ], (255, 220, 80))
-            arcade.draw_lrbt_rectangle_filled(cx - 100*s, cx + 100*s, cy + 40*s, cy + 50*s, (140, 90, 60))
-            arcade.draw_lrbt_rectangle_filled(cx - 50*s, cx + 50*s, cy + 50*s, cy + 70*s, (140, 90, 60))
+            arcade.draw_lrbt_rectangle_filled(cx - 100 * s, cx + 100 * s, cy + 40 * s, cy + 50 * s, (140, 90, 60))
+            arcade.draw_lrbt_rectangle_filled(cx - 50 * s, cx + 50 * s, cy + 50 * s, cy + 70 * s, (140, 90, 60))
         elif kind == FISHBOWL:
-            arcade.draw_ellipse_filled(cx, cy - 20*s, 80*s, 60*s, (180, 220, 240, 180))
-            arcade.draw_ellipse_outline(cx, cy - 20*s, 80*s, 60*s, (120, 160, 180), 3)
-            arcade.draw_ellipse_filled(cx, cy - 45*s, 70*s, 20*s, (200, 230, 245))
+            arcade.draw_ellipse_filled(cx, cy - 20 * s, 80 * s, 60 * s, (180, 220, 240, 180))
+            arcade.draw_ellipse_outline(cx, cy - 20 * s, 80 * s, 60 * s, (120, 160, 180), 3)
+            arcade.draw_ellipse_filled(cx, cy - 45 * s, 70 * s, 20 * s, (200, 230, 245))
             for i in range(3):
-                fx = cx - 20*s + i * 20*s
-                fy = cy - 30*s + math.sin(self.t * 3 + i) * 6*s
-                arcade.draw_ellipse_filled(fx, fy, 14*s, 8*s, (255, 140, 60))
-                arcade.draw_triangle_filled(fx - 7*s, fy, fx - 14*s, fy + 5*s, fx - 14*s, fy - 5*s, (255, 140, 60))
-            arcade.draw_circle_filled(cx, cy - 55*s, 3*s, (255, 255, 255, 200))
-            arcade.draw_circle_filled(cx - 10*s, cy - 5*s, 3*s, (255, 255, 255, 200))
+                fx = cx - 20 * s + i * 20 * s
+                fy = cy - 30 * s + math.sin(self.t * 3 + i) * 6 * s
+                arcade.draw_ellipse_filled(fx, fy, 14 * s, 8 * s, (255, 140, 60))
+                arcade.draw_triangle_filled(fx - 7 * s, fy, fx - 14 * s, fy + 5 * s, fx - 14 * s, fy - 5 * s,
+                                            (255, 140, 60))
+            arcade.draw_circle_filled(cx, cy - 55 * s, 3 * s, (255, 255, 255, 200))
+            arcade.draw_circle_filled(cx - 10 * s, cy - 5 * s, 3 * s, (255, 255, 255, 200))
         elif kind == GUITAR:
-            arcade.draw_ellipse_filled(cx, cy - 40*s, 50*s, 70*s, (180, 110, 60))
-            arcade.draw_ellipse_filled(cx, cy - 40*s, 30*s, 45*s, (240, 220, 190))
-            arcade.draw_circle_filled(cx, cy - 40*s, 12*s, (60, 40, 30))
-            arcade.draw_lrbt_rectangle_filled(cx - 5*s, cx + 5*s, cy - 5*s, cy + 55*s, (110, 70, 40))
-            arcade.draw_lrbt_rectangle_filled(cx - 8*s, cx + 8*s, cy + 55*s, cy + 70*s, (60, 40, 30))
+            arcade.draw_ellipse_filled(cx, cy - 40 * s, 50 * s, 70 * s, (180, 110, 60))
+            arcade.draw_ellipse_filled(cx, cy - 40 * s, 30 * s, 45 * s, (240, 220, 190))
+            arcade.draw_circle_filled(cx, cy - 40 * s, 12 * s, (60, 40, 30))
+            arcade.draw_lrbt_rectangle_filled(cx - 5 * s, cx + 5 * s, cy - 5 * s, cy + 55 * s, (110, 70, 40))
+            arcade.draw_lrbt_rectangle_filled(cx - 8 * s, cx + 8 * s, cy + 55 * s, cy + 70 * s, (60, 40, 30))
             for i in range(6):
-                arcade.draw_line(cx - 4*s + i * 1.5*s, cy - 5*s, cx - 4*s + i * 1.5*s, cy + 55*s, (200, 190, 170), 1)
+                arcade.draw_line(cx - 4 * s + i * 1.5 * s, cy - 5 * s, cx - 4 * s + i * 1.5 * s, cy + 55 * s,
+                                 (200, 190, 170), 1)
 
     def draw_palette(self):
         arcade.draw_lrbt_rectangle_filled(0, PALETTE_W, 0, SCREEN_HEIGHT, (50, 40, 60))
@@ -5218,6 +5433,7 @@ class RoomGame(arcade.View):
 
     def on_close(self):
         self.save_all()
+
 
 import math
 import random
@@ -5951,7 +6167,7 @@ class MiniMinecraft(arcade.View):
             elif act == "register":
                 self.auth_reset("register")
             elif act == "quit":
-                self.close()
+                self.window.show_view(NewYearView())
             return
 
     def auth_text(self, ch):
@@ -5976,7 +6192,7 @@ class MiniMinecraft(arcade.View):
         elif key == arcade.key.ENTER or key == arcade.key.NUM_ENTER:
             self.auth_submit()
         elif key == arcade.key.ESCAPE:
-            self.close()
+            self.window.show_view(NewYearView())
 
     def auth_submit(self):
         if self.auth == "login":
@@ -6549,7 +6765,6 @@ class MiniMinecraft(arcade.View):
 
     # ---------- добыча ----------
 
-
     def break_block(self, mtx, mty, kind):
         self.spawn_particles((mtx + 0.5) * TILE, (mty + 0.5) * TILE,
                              BLOCK_COLORS.get(kind, (255, 255, 255)))
@@ -6597,10 +6812,8 @@ class MiniMinecraft(arcade.View):
         if rec["result"] == COOKED:
             self.unlock("cook")
 
-
     def on_close(self):
         self.save_game(quiet=True)
-        super().on_close()
 
     # ---------- основной апдейт ----------
 
@@ -6659,7 +6872,6 @@ class MiniMinecraft(arcade.View):
         if p.knock[1] < 5:
             p.knock[1] = 0
 
-
         for n in self.ach_notifs:
             n[1] += dt
         self.ach_notifs = [n for n in self.ach_notifs if n[1] < 5]
@@ -6683,7 +6895,7 @@ class MiniMinecraft(arcade.View):
         p.in_water = self.world.get(tx, ty) == WATER
         p.head_water = self.world.get(tx, int((p.y + p.h * 0.4) // TILE)) == WATER
         p.on_ladder = self.world.get(tx, ty) == LADDER or \
-            self.world.get(tx, int((p.y + p.h * 0.4) // TILE)) == LADDER
+                      self.world.get(tx, int((p.y + p.h * 0.4) // TILE)) == LADDER
         p.sprinting = bool(shift and move != 0 and p.hunger > 3 and not p.in_water)
 
         speed = MOVE_SPEED * (SPRINT_MULT if p.sprinting else 1.0)
@@ -7225,9 +7437,7 @@ class MiniMinecraft(arcade.View):
             # луна-полумесяц
             arcade.draw_circle_filled(sx, sy, 26, (220, 228, 245))
             arcade.draw_circle_filled(sx + 10, sy + 6, 22,
-                                      (self.bg_color[0] + 8,
-                                       self.bg_color[1] + 12,
-                                       self.bg_color[2] + 34))
+                                      (20, 25, 50))
 
     def draw_clouds(self):
         snow = self.weather["level"]
@@ -7838,6 +8048,7 @@ class MiniMinecraft(arcade.View):
         if not (self.inventory_open or self.craft_open):
             self.selected = (self.selected - int(scroll_y)) % HOTBAR_SLOTS
 
+
 def hash_password(login, pwd):
     return hashlib.sha256(f"mc2d:{login}:{pwd}".encode("utf-8")).hexdigest()
 
@@ -7900,6 +8111,7 @@ def auth():
             return login
         print("Неверный пароль.")
 
+
 def find_spawn(world):
     center = MAP_W // 2
     for offset in range(MAP_W // 2):
@@ -7938,6 +8150,627 @@ def player_in_solid_pos(world, x, y, w=28, h=48):
                 return True
     return False
 
+
+BEST_PATH = "candy_best.txt"
+
+
+class Candy:
+    def __init__(self):
+        self.reset()
+        self.y = random.uniform(SCREEN_HEIGHT, SCREEN_HEIGHT + 400)
+
+    def reset(self):
+        self.x = random.uniform(60, SCREEN_WIDTH - 60)
+        self.y = SCREEN_HEIGHT + 40
+        self.kind = random.choice(["candy", "lollipop", "cupcake", "donut", "icecream"])
+        self.color = random.choice([
+            (255, 120, 160), (255, 180, 80), (120, 200, 255),
+            (200, 140, 255), (140, 255, 180), (255, 220, 120),
+        ])
+        self.size = random.uniform(20, 30)
+        self.speed = random.uniform(140, 260)
+        self.rot = random.uniform(0, math.tau)
+        self.rot_speed = random.uniform(-3, 3)
+        self.phase = random.uniform(0, math.tau)
+
+    def update(self, dt, speed_mult):
+        self.y -= self.speed * speed_mult * dt
+        self.rot += self.rot_speed * dt
+        self.phase += dt * 4
+        self.x += math.sin(self.phase) * 30 * dt
+        if self.y < -40:
+            self.reset()
+
+    def draw(self):
+        x, y, s = self.x, self.y, self.size
+        if self.kind == "candy":
+            arcade.draw_ellipse_filled(x, y, s * 1.4, s, self.color, math.degrees(self.rot))
+            arcade.draw_circle_filled(x - s * 0.7, y, s * 0.35, self.color)
+            arcade.draw_circle_filled(x + s * 0.7, y, s * 0.35, self.color)
+            arcade.draw_circle_filled(x - s * 0.2, y + s * 0.15, s * 0.15, (255, 255, 255, 180))
+        elif self.kind == "lollipop":
+            arcade.draw_circle_filled(x, y, s * 0.9, self.color)
+            for i in range(3):
+                a = self.rot + i * math.tau / 3
+                arcade.draw_arc_outline(x, y, s * 1.6, s * 1.6,
+                                        (255, 255, 255, 200),
+                                        math.degrees(a), math.degrees(a) + 60, 3)
+            arcade.draw_line(x, y - s * 0.9, x, y - s * 1.6, (240, 220, 180), 4)
+        elif self.kind == "cupcake":
+            arcade.draw_polygon_filled([
+                (x - s * 0.7, y - s * 0.6),
+                (x + s * 0.7, y - s * 0.6),
+                (x + s * 0.5, y - s * 1.1),
+                (x - s * 0.5, y - s * 1.1),
+            ], (200, 150, 100))
+            arcade.draw_circle_filled(x - s * 0.4, y - s * 0.2, s * 0.5, self.color)
+            arcade.draw_circle_filled(x + s * 0.4, y - s * 0.2, s * 0.5, self.color)
+            arcade.draw_circle_filled(x, y + s * 0.1, s * 0.55, self.color)
+            arcade.draw_circle_filled(x, y + s * 0.5, s * 0.2, (255, 80, 120))
+        elif self.kind == "donut":
+            arcade.draw_circle_filled(x, y, s, (220, 170, 100))
+            arcade.draw_circle_filled(x, y, s * 0.45, (240, 210, 170))
+            for i in range(6):
+                a = self.rot + i * math.tau / 6
+                arcade.draw_circle_filled(
+                    x + math.cos(a) * s * 0.7, y + math.sin(a) * s * 0.7,
+                    s * 0.12, self.color
+                )
+        elif self.kind == "icecream":
+            arcade.draw_polygon_filled([
+                (x - s * 0.5, y),
+                (x + s * 0.5, y),
+                (x, y - s * 1.3),
+            ], (230, 190, 130))
+            arcade.draw_circle_filled(x, y + s * 0.3, s * 0.6, self.color)
+            arcade.draw_circle_filled(x, y + s * 0.9, s * 0.45, (255, 200, 220))
+            arcade.draw_circle_filled(x, y + s * 1.3, s * 0.18, (255, 80, 120))
+
+
+class Bomb:
+    def __init__(self):
+        self.reset()
+        self.y = random.uniform(SCREEN_HEIGHT, SCREEN_HEIGHT + 400)
+
+    def reset(self):
+        self.x = random.uniform(60, SCREEN_WIDTH - 60)
+        self.y = SCREEN_HEIGHT + 40
+        self.size = random.uniform(22, 30)
+        self.speed = random.uniform(160, 260)
+        self.phase = random.uniform(0, math.tau)
+
+    def update(self, dt, speed_mult):
+        self.y -= self.speed * speed_mult * dt
+        self.phase += dt * 5
+        if self.y < -40:
+            self.reset()
+
+    def draw(self):
+        x, y, s = self.x, self.y, self.size
+        arcade.draw_circle_filled(x, y, s, (40, 40, 60))
+        arcade.draw_circle_filled(x - s * 0.3, y + s * 0.3, s * 0.25, (120, 120, 150))
+        arcade.draw_line(x, y + s, x + s * 0.3, y + s * 1.4, (120, 80, 40), 3)
+        p = 0.5 + 0.5 * math.sin(self.phase)
+        arcade.draw_circle_filled(x + s * 0.3, y + s * 1.4, s * 0.25 * (0.5 + p), (255, 180, 60))
+        arcade.draw_circle_filled(x + s * 0.3, y + s * 1.4, s * 0.12 * (0.5 + p), (255, 240, 160))
+
+
+class Bonus:
+    def __init__(self):
+        self.reset()
+        self.y = random.uniform(SCREEN_HEIGHT, SCREEN_HEIGHT + 400)
+
+    def reset(self):
+        self.x = random.uniform(60, SCREEN_WIDTH - 60)
+        self.y = SCREEN_HEIGHT + 40
+        self.kind = random.choice(["heart", "star", "rainbow"])
+        self.size = random.uniform(18, 26)
+        self.speed = random.uniform(120, 200)
+        self.phase = random.uniform(0, math.tau)
+
+    def update(self, dt, speed_mult):
+        self.y -= self.speed * speed_mult * dt
+        self.phase += dt * 3
+        if self.y < -40:
+            self.reset()
+
+    def draw(self):
+        x, y, s = self.x, self.y, self.size
+        if self.kind == "heart":
+            c = (255, 80, 120)
+            arcade.draw_circle_filled(x - s * 0.5, y + s * 0.3, s * 0.6, c)
+            arcade.draw_circle_filled(x + s * 0.5, y + s * 0.3, s * 0.6, c)
+            arcade.draw_triangle_filled(
+                x - s * 1.05, y + s * 0.1,
+                x + s * 1.05, y + s * 0.1,
+                x, y - s * 1.1, c
+            )
+            arcade.draw_circle_filled(x - s * 0.3, y + s * 0.5, s * 0.2, (255, 255, 255, 200))
+        elif self.kind == "star":
+            pts = []
+            for i in range(10):
+                a = self.phase + i * math.pi / 5
+                r = s if i % 2 == 0 else s * 0.45
+                pts.append((x + math.cos(a) * r, y + math.sin(a) * r))
+            arcade.draw_polygon_filled(pts, (255, 220, 80))
+            arcade.draw_circle_filled(x, y, s * 0.25, (255, 255, 200))
+        elif self.kind == "rainbow":
+            for i, c in enumerate([(255, 80, 100), (255, 160, 80), (255, 230, 80),
+                                   (120, 220, 120), (120, 180, 255), (180, 120, 255)]):
+                arcade.draw_arc_outline(x, y, s * 2.4 - i * s * 0.3, s * 1.4 - i * s * 0.2,
+                                        c, 0, 180, 4)
+
+
+class Particle2:
+    def __init__(self, x, y, color):
+        ang = random.uniform(0, math.tau)
+        sp = random.uniform(80, 240)
+        self.x = x
+        self.y = y
+        self.vx = math.cos(ang) * sp
+        self.vy = math.sin(ang) * sp
+        self.life = random.uniform(0.4, 0.9)
+        self.max_life = self.life
+        self.size = random.uniform(3, 7)
+        self.color = color
+
+    def update(self, dt):
+        self.x += self.vx * dt
+        self.y += self.vy * dt
+        self.vy -= 300 * dt
+        self.life -= dt
+
+    def draw(self):
+        if self.life <= 0:
+            return
+        k = self.life / self.max_life
+        arcade.draw_circle_filled(self.x, self.y, self.size * k, (*self.color, int(255 * k)))
+
+
+class CatGirl:
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+        self.t = 0.0
+        self.blink_t = 0.0
+        self.blink = 1.0
+        self.basket_x = x
+
+    def update(self, dt):
+        self.t += dt
+        self.blink_t += dt
+        if self.blink_t > 3.0:
+            self.blink_t = 0
+            self.blink = 0.1
+        else:
+            self.blink = min(1.0, self.blink + dt * 8)
+
+    def draw(self):
+        x = self.basket_x
+        y = self.y + math.sin(self.t * 2) * 4
+
+        # тень
+        arcade.draw_ellipse_filled(x, self.y - 90, 100, 20, (0, 0, 0, 50))
+
+        # платьице
+        arcade.draw_triangle_filled(x - 45, y - 70, x + 45, y - 70, x, y + 30, (255, 120, 180))
+        arcade.draw_circle_filled(x - 30, y - 60, 12, (255, 120, 180))
+        arcade.draw_circle_filled(x + 30, y - 60, 12, (255, 120, 180))
+        # бантик
+        arcade.draw_circle_filled(x - 12, y - 20, 8, (255, 255, 255))
+        arcade.draw_circle_filled(x + 12, y - 20, 8, (255, 255, 255))
+        arcade.draw_circle_filled(x, y - 20, 5, (255, 80, 120))
+
+        # голова
+        arcade.draw_circle_filled(x, y + 60, 40, (255, 220, 190))
+        # ушки
+        arcade.draw_triangle_filled(x - 32, y + 85, x - 12, y + 85, x - 22, y + 125, (255, 220, 190))
+        arcade.draw_triangle_filled(x + 32, y + 85, x + 12, y + 85, x + 22, y + 125, (255, 220, 190))
+        arcade.draw_triangle_filled(x - 26, y + 90, x - 16, y + 90, x - 22, y + 115, (255, 180, 180))
+        arcade.draw_triangle_filled(x + 26, y + 90, x + 16, y + 90, x + 22, y + 115, (255, 180, 180))
+
+        # волосы
+        arcade.draw_arc_outline(x, y + 60, 80, 80, (140, 90, 60), 0, 180, 12)
+
+        # глаза
+        eye_h = max(3, 14 * self.blink)
+        arcade.draw_ellipse_filled(x - 14, y + 60, 12, eye_h, (40, 25, 30))
+        arcade.draw_ellipse_filled(x + 14, y + 60, 12, eye_h, (40, 25, 30))
+        if self.blink > 0.5:
+            arcade.draw_circle_filled(x - 16, y + 63, 3, (255, 255, 255))
+            arcade.draw_circle_filled(x + 12, y + 63, 3, (255, 255, 255))
+            arcade.draw_circle_filled(x - 17, y + 68, 2, (255, 255, 255))
+            arcade.draw_circle_filled(x + 11, y + 68, 2, (255, 255, 255))
+
+        # румянец
+        arcade.draw_circle_filled(x - 28, y + 48, 8, (255, 160, 170, 180))
+        arcade.draw_circle_filled(x + 28, y + 48, 8, (255, 160, 170, 180))
+
+        # носик и ротик
+        arcade.draw_circle_filled(x, y + 50, 3, (255, 140, 140))
+        arcade.draw_arc_outline(x, y + 42, 14, 8, (200, 100, 110), 200, 340, 2)
+
+        # корзинка
+        bx = x
+        arcade.draw_polygon_filled([
+            (bx - 55, y - 50),
+            (bx + 55, y - 50),
+            (bx + 40, y - 100),
+            (bx - 40, y - 100),
+        ], (200, 150, 90))
+        for i in range(5):
+            arcade.draw_line(bx - 55 + i * 22, y - 50, bx - 40 + i * 16, y - 100, (150, 100, 50), 2)
+        arcade.draw_arc_outline(bx, y - 50, 110, 60, (150, 100, 50), 0, 180, 6)
+
+
+class CandyGame(arcade.View):
+    def __init__(self):
+        super().__init__()
+        self.t = 0.0
+        self.candies = [Candy() for _ in range(8)]
+        self.bombs = [Bomb() for _ in range(3)]
+        self.bonuses = [Bonus() for _ in range(2)]
+        self.particles = []
+        self.girl = CatGirl(SCREEN_WIDTH // 2, 230)
+        self.score = 0
+        self.lives = 3
+        self.best = self._load_best()
+        self.game_over = False
+        self.star_timer = 0.0
+        self.star_mult = 1
+        self.flash = 0.0
+        self.message = ""
+        self.message_t = 0.0
+        self.keys = set()
+        self.clouds = [
+            {"x": random.uniform(0, SCREEN_WIDTH),
+             "y": random.uniform(SCREEN_HEIGHT - 200, SCREEN_HEIGHT - 60),
+             "w": random.uniform(120, 260), "v": random.uniform(5, 15)}
+            for _ in range(8)
+        ]
+        self.spawn_timer = 0.0
+
+    def reset_game(self):
+        self.t = 0.0
+        self.candies = [Candy() for _ in range(8)]
+        self.bombs = [Bomb() for _ in range(3)]
+        self.bonuses = [Bonus() for _ in range(2)]
+        self.particles = []
+        self.girl.basket_x = SCREEN_WIDTH // 2
+        self.score = 0
+        self.lives = 3
+        self.game_over = False
+        self.star_timer = 0.0
+        self.star_mult = 1
+        self.flash = 0.0
+        self.message = ""
+        self.message_t = 0.0
+
+    def _load_best(self):
+        if os.path.exists(BEST_PATH):
+            try:
+                with open(BEST_PATH, "r") as f:
+                    return int(f.read().strip() or 0)
+            except (OSError, ValueError):
+                return 0
+        return 0
+
+    def _save_best(self):
+        try:
+            with open(BEST_PATH, "w") as f:
+                f.write(str(self.best))
+        except OSError:
+            pass
+
+    def on_update(self, dt):
+        self.t += dt
+        self.flash = max(0.0, self.flash - dt * 4)
+        if self.message_t > 0:
+            self.message_t -= dt
+        if self.game_over:
+            return
+
+        speed_mult = 1.0 + min(1.0, self.t * 0.02)
+
+        if arcade.key.LEFT in self.keys or arcade.key.A in self.keys:
+            self.girl.basket_x -= 500 * dt
+        if arcade.key.RIGHT in self.keys or arcade.key.D in self.keys:
+            self.girl.basket_x += 500 * dt
+        self.girl.basket_x = max(80, min(SCREEN_WIDTH - 80, self.girl.basket_x))
+        self.girl.update(dt)
+
+        for c in self.candies:
+            c.update(dt, speed_mult)
+        for b in self.bombs:
+            b.update(dt, speed_mult)
+        for bn in self.bonuses:
+            bn.update(dt, speed_mult)
+
+        for p in self.particles:
+            p.update(dt)
+        self.particles = [p for p in self.particles if p.life > 0]
+
+        for cl in self.clouds:
+            cl["x"] += cl["v"] * dt
+            if cl["x"] > SCREEN_WIDTH + 150:
+                cl["x"] = -150
+
+        bx = self.girl.basket_x
+        by = self.girl.y - 70
+
+        for c in list(self.candies):
+            if abs(c.x - bx) < 60 and abs(c.y - by) < 40:
+                self.score += 10 * self.star_mult
+                self.flash = 0.5
+                for _ in range(10):
+                    self.particles.append(Particle2(c.x, c.y, c.color))
+                c.reset()
+                c.y = SCREEN_HEIGHT + random.uniform(0, 200)
+                self.message = random.choice(["Вкусно!", "Ммм!", "Сладко!", "Ещё!", "Ням!"])
+                self.message_t = 0.8
+
+        for b in list(self.bombs):
+            if abs(b.x - bx) < 60 and abs(b.y - by) < 40:
+                self.lives -= 1
+                self.flash = 1.0
+                self.message = "Ой-ой!"
+                self.message_t = 1.2
+                for _ in range(15):
+                    self.particles.append(Particle2(b.x, b.y, (120, 120, 150)))
+                b.reset()
+                b.y = SCREEN_HEIGHT + random.uniform(0, 300)
+                if self.lives <= 0:
+                    self.game_over = True
+                    if self.score > self.best:
+                        self.best = self.score
+                        self._save_best()
+                break
+
+        for bn in list(self.bonuses):
+            if abs(bn.x - bx) < 60 and abs(bn.y - by) < 40:
+                if bn.kind == "heart":
+                    self.lives = min(5, self.lives + 1)
+                    self.message = "+1 жизнь!"
+                elif bn.kind == "star":
+                    self.star_timer = 5.0
+                    self.star_mult = 2
+                    self.message = "×2 очки!"
+                elif bn.kind == "rainbow":
+                    self.score += 50
+                    self.message = "+50!"
+                self.message_t = 1.2
+                self.flash = 0.7
+                for _ in range(15):
+                    self.particles.append(Particle2(bn.x, bn.y, (255, 220, 120)))
+                bn.reset()
+                bn.y = SCREEN_HEIGHT + random.uniform(0, 300)
+
+        if self.star_timer > 0:
+            self.star_timer -= dt
+            if self.star_timer <= 0:
+                self.star_mult = 1
+
+        self.spawn_timer += dt
+        if self.spawn_timer >= 3.0 and len(self.candies) < 14:
+            self.spawn_timer = 0
+            self.candies.append(Candy())
+        if len(self.bombs) < 3 + int(self.t // 30):
+            self.bombs.append(Bomb())
+        if len(self.bonuses) < 2:
+            self.bonuses.append(Bonus())
+
+    def on_draw(self):
+        self.clear()
+
+        for i in range(30):
+            t = i / 30
+            r = int(255 - 20 * t)
+            g = int(200 + 20 * t)
+            b = int(230 + 20 * t)
+            arcade.draw_lbwh_rectangle_filled(
+                0, i * SCREEN_HEIGHT / 30,
+                SCREEN_WIDTH, SCREEN_HEIGHT / 30 + 1,
+                (r, g, b)
+            )
+
+        for cl in self.clouds:
+            arcade.draw_ellipse_filled(cl["x"], cl["y"], cl["w"], cl["w"] * 0.35, (255, 255, 255, 180))
+            arcade.draw_ellipse_filled(cl["x"] - cl["w"] * 0.25, cl["y"] - 10,
+                                       cl["w"] * 0.6, cl["w"] * 0.25, (255, 255, 255, 180))
+            arcade.draw_ellipse_filled(cl["x"] + cl["w"] * 0.3, cl["y"] - 8,
+                                       cl["w"] * 0.5, cl["w"] * 0.2, (255, 255, 255, 180))
+
+        arcade.draw_lrbt_rectangle_filled(0, SCREEN_WIDTH, 0, 80, (140, 220, 140))
+        for i in range(0, SCREEN_WIDTH, 20):
+            arcade.draw_line(i, 80, i + 5, 95, (100, 180, 100), 2)
+
+        for c in self.candies:
+            c.draw()
+        for b in self.bombs:
+            b.draw()
+        for bn in self.bonuses:
+            bn.draw()
+        for p in self.particles:
+            p.draw()
+
+        self.girl.draw()
+
+        arcade.draw_text(f"Очки: {self.score}", 20, SCREEN_HEIGHT - 40,
+                         (120, 60, 90), 24, font_name="Arial", bold=True)
+        arcade.draw_text(f"Рекорд: {self.best}", 20, SCREEN_HEIGHT - 72,
+                         (120, 60, 90, 200), 16, font_name="Arial")
+        for i in range(self.lives):
+            hx = SCREEN_WIDTH - 40 - i * 36
+            hy = SCREEN_HEIGHT - 40
+            arcade.draw_circle_filled(hx - 7, hy + 5, 9, (255, 80, 120))
+            arcade.draw_circle_filled(hx + 7, hy + 5, 9, (255, 80, 120))
+            arcade.draw_triangle_filled(hx - 16, hy + 2, hx + 16, hy + 2, hx, hy - 18, (255, 80, 120))
+
+        if self.star_timer > 0:
+            arcade.draw_text(f"×2: {self.star_timer:.1f}с", SCREEN_WIDTH // 2, SCREEN_HEIGHT - 40,
+                             (255, 180, 60), 20, anchor_x="center",
+                             font_name="Arial", bold=True)
+
+        if self.message_t > 0:
+            a = int(255 * min(1.0, self.message_t))
+            arcade.draw_text(self.message, SCREEN_WIDTH // 2, 120,
+                             (255, 80, 140, a), 30,
+                             anchor_x="center", anchor_y="center",
+                             font_name="Arial", bold=True)
+
+        if self.flash > 0:
+            arcade.draw_lrbt_rectangle_filled(
+                0, SCREEN_WIDTH, 0, SCREEN_HEIGHT,
+                (255, 255, 255, int(80 * self.flash))
+            )
+
+        if self.game_over:
+            arcade.draw_lrbt_rectangle_filled(
+                0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, (0, 0, 0, 160)
+            )
+            arcade.draw_text("Игра окончена", SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 + 60,
+                             (255, 240, 250), 48, anchor_x="center", anchor_y="center",
+                             font_name="Arial", bold=True)
+            arcade.draw_text(f"Твой результат: {self.score}", SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2,
+                             (255, 240, 250), 26, anchor_x="center", anchor_y="center")
+            arcade.draw_text(f"Рекорд: {self.best}", SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 - 40,
+                             (255, 220, 240), 22, anchor_x="center", anchor_y="center")
+            arcade.draw_text("Нажми R, чтобы сыграть снова", SCREEN_WIDTH // 2,
+                             SCREEN_HEIGHT // 2 - 100,
+                             (255, 240, 250, 220), 18, anchor_x="center", anchor_y="center")
+
+    def on_mouse_motion(self, x, y, dx, dy):
+        if not self.game_over:
+            self.girl.basket_x = max(80, min(SCREEN_WIDTH - 80, x))
+
+    def on_key_press(self, key, modifiers):
+        self.keys.add(key)
+        if key == arcade.key.ESCAPE:
+            self.window.show_view(NewYearView())
+        elif key == arcade.key.R and self.game_over:
+            self.reset_game()
+
+    def on_key_release(self, key, modifiers):
+        self.keys.discard(key)
+
+
+class CatGame(arcade.View):
+    def __init__(self):
+        super().__init__()
+        arcade.set_background_color((20, 30, 60))
+        self.t = 0.0
+        self.snowflakes = [
+            {"x": random.uniform(0, SCREEN_WIDTH),
+             "y": random.uniform(0, SCREEN_HEIGHT),
+             "size": random.uniform(2, 5),
+             "speed": random.uniform(40, 100),
+             "drift": random.uniform(-15, 15),
+             "phase": random.uniform(0, math.tau)}
+            for _ in range(140)
+        ]
+        self.garland = [
+            {"x": 200 + i * 36,
+             "y": 660 - math.sin(i / 25 * math.pi) * 40,
+             "color": random.choice([
+                 (255, 80, 100), (255, 200, 80), (120, 220, 255),
+                 (200, 140, 255), (140, 255, 180)
+             ]),
+             "phase": random.uniform(0, math.tau)}
+            for i in range(26)
+        ]
+
+    def on_update(self, dt):
+        self.t += dt
+        for f in self.snowflakes:
+            f["y"] -= f["speed"] * dt
+            f["phase"] += dt * 2
+            f["x"] += (f["drift"] + math.sin(f["phase"]) * 12) * dt
+            if f["y"] < -10:
+                f["y"] = SCREEN_HEIGHT + 10
+                f["x"] = random.uniform(0, SCREEN_WIDTH)
+        for g in self.garland:
+            g["phase"] += dt * 3
+
+    def on_draw(self):
+        self.clear()
+
+        # ночное небо — градиент
+        for i in range(30):
+            t = i / 30
+            r = int(15 + 25 * t)
+            g = int(25 + 40 * t)
+            b = int(55 + 80 * t)
+            arcade.draw_lbwh_rectangle_filled(
+                0, i * SCREEN_HEIGHT / 30,
+                SCREEN_WIDTH, SCREEN_HEIGHT / 30 + 1,
+                (r, g, b)
+            )
+
+        # ёлки
+        for (base_x, base_y, h) in ((120, 180, 300), (220, 180, 220),
+                                    (1060, 180, 280), (1160, 180, 200)):
+            arcade.draw_lrbt_rectangle_filled(base_x - 10, base_x + 10,
+                                              base_y - 20, base_y, (100, 60, 30))
+            for i in range(3):
+                ty = base_y + i * h / 4
+                half_w = 90 - i * 20
+                arcade.draw_triangle_filled(
+                    base_x - half_w, ty,
+                    base_x + half_w, ty,
+                    base_x, ty + h / 4 + 40,
+                    (30, 100, 60)
+                )
+
+        # снег на земле
+        arcade.draw_lrbt_rectangle_filled(0, SCREEN_WIDTH, 0, 60, (240, 250, 255))
+
+        # подарки
+        for (x, y, w, h, col) in ((360, 40, 60, 60, (220, 60, 70)),
+                                  (420, 40, 45, 45, (60, 160, 220)),
+                                  (880, 40, 70, 70, (140, 200, 90)),
+                                  (940, 40, 50, 50, (200, 120, 220))):
+            arcade.draw_lrbt_rectangle_filled(x - w / 2, x + w / 2, y, y + h, col)
+            arcade.draw_lrbt_rectangle_filled(x - w / 2, x + w / 2, y + h - 6, y + h, (255, 255, 255))
+            arcade.draw_lrbt_rectangle_filled(x - 4, x + 4, y, y + h, (255, 230, 140))
+            arcade.draw_circle_filled(x - 8, y + h + 6, 8, (255, 230, 140))
+            arcade.draw_circle_filled(x + 8, y + h + 6, 8, (255, 230, 140))
+
+        # гирлянда
+        pts = [(g["x"], g["y"]) for g in self.garland]
+        for i in range(len(pts) - 1):
+            arcade.draw_line(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1],
+                             (60, 60, 70), 2)
+        for g in self.garland:
+            arcade.draw_circle_filled(g["x"], g["y"], 8, g["color"])
+
+        # снежинки
+        for f in self.snowflakes:
+            arcade.draw_circle_filled(f["x"], f["y"], f["size"], (255, 255, 255, 220))
+
+        # --- КОТ (без изменений) ---
+        arcade.draw_line(500, 300, 800, 300, arcade.color.BLACK, 15)
+        arcade.draw_line(500, 300, 500, 400, arcade.color.BLACK, 15)
+        arcade.draw_line(800, 300, 800, 400, arcade.color.BLACK, 15)
+        arcade.draw_line(500, 500, 550, 550, arcade.color.BLACK, 15)
+        arcade.draw_line(550, 550, 600, 500, arcade.color.BLACK, 15)
+        arcade.draw_line(600, 500, 700, 500, arcade.color.BLACK, 15)
+        arcade.draw_line(700, 500, 750, 550, arcade.color.BLACK, 15)
+        arcade.draw_line(750, 550, 800, 500, arcade.color.BLACK, 15)
+        arcade.draw_line(825, 475, 900, 525, arcade.color.BLACK, 15)
+        arcade.draw_line(825, 450, 900, 425, arcade.color.BLACK, 15)
+        arcade.draw_line(475, 475, 400, 525, arcade.color.BLACK, 15)
+        arcade.draw_line(475, 450, 400, 425, arcade.color.BLACK, 15)
+        arcade.draw_line(550, 450, 600, 400, arcade.color.BLACK, 15)
+        arcade.draw_line(600, 450, 550, 400, arcade.color.BLACK, 15)
+        arcade.draw_ellipse_outline(700, 425, 110, 80, arcade.color.BLACK, 15, tilt_angle=20)
+
+        arcade.draw_text("С Новым годом!", SCREEN_WIDTH // 2, SCREEN_HEIGHT - 50,
+                         (255, 230, 160), 30, anchor_x="center",
+                         font_name="Arial", bold=True)
+
+    def on_key_press(self, key, modifiers):
+        if key == arcade.key.ESCAPE:
+            self.window.show_view(NewYearView())
 
 
 def main():
